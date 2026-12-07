@@ -3,6 +3,10 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import authRoutes from './routes/auth.routes.js';
+import categoryRoutes from './routes/categories.routes.js';
+import locationRoutes from './routes/locations.routes.js';
+import userRoutes from './routes/users.routes.js';
+import itemRoutes from './routes/items.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 
 // Builds the Express app without starting it, so tests can mount it directly.
@@ -15,6 +19,10 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
+  app.use('/api/categories', categoryRoutes);
+  app.use('/api/locations', locationRoutes);
+  app.use('/api/users', userRoutes);
+  app.use('/api/items', itemRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

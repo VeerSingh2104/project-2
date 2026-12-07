@@ -19,9 +19,15 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: Object.values(ROLES), required: true },
     active: { type: Boolean, default: true },
+    // Many-to-many with Location, stored as an array on the user side.
+    // Only meaningful for staff: managers can act at every location.
+    assignedLocations: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Location' }],
   },
   { timestamps: true }
 );
+
+// "Which staff are assigned to location X?" is a multikey index lookup.
+userSchema.index({ assignedLocations: 1 });
 
 userSchema.methods.checkPassword = function checkPassword(plain) {
   return bcrypt.compare(plain, this.passwordHash);
@@ -39,7 +45,18 @@ userSchema.methods.toPublic = function toPublic() {
     name: this.name,
     role: this.role,
     active: this.active,
+    assignedLocations: (this.assignedLocations || []).map((loc) =>
+      // Works whether or not the field was populated.
+      loc?._id ? { id: loc._id.toString(), code: loc.code, name: loc.name } : loc.toString()
+    ),
   };
+};
+
+// True if this user may record movements at the given location.
+userSchema.methods.canActAt = function canActAt(locationId) {
+  if (this.role === ROLES.MANAGER) return true;
+  const target = locationId.toString();
+  return this.assignedLocations.some((loc) => (loc._id ?? loc).toString() === target);
 };
 
 export const User = mongoose.model('User', userSchema);

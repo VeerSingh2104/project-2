@@ -26,7 +26,8 @@ router.post('/login', async (req, res) => {
   res.json({ token: signToken(user), user: user.toPublic() });
 });
 
-router.get('/me', requireAuth, (req, res) => {
+router.get('/me', requireAuth, async (req, res) => {
+  await req.user.populate('assignedLocations', 'code name');
   res.json({ user: req.user.toPublic() });
 });
 
