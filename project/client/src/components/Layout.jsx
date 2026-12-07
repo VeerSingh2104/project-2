@@ -7,7 +7,7 @@ const linkClass = ({ isActive }) =>
   }`
 
 export default function Layout() {
-  const { user, logout } = useAuth()
+  const { user, logout, isManager } = useAuth()
 
   return (
     <div className="min-h-screen">
@@ -18,6 +18,22 @@ export default function Layout() {
             <NavLink to="/" end className={linkClass}>
               Dashboard
             </NavLink>
+            <NavLink to="/items" className={linkClass}>
+              Items
+            </NavLink>
+            <NavLink to="/locations" className={linkClass}>
+              Locations
+            </NavLink>
+            {isManager && (
+              <>
+                <NavLink to="/categories" className={linkClass}>
+                  Categories
+                </NavLink>
+                <NavLink to="/staff" className={linkClass}>
+                  Staff
+                </NavLink>
+              </>
+            )}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="text-slate-600">

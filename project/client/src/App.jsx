@@ -4,6 +4,11 @@ import { RequireAuth } from './auth/RequireAuth'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
+import ItemsPage from './pages/ItemsPage'
+import ItemDetailPage from './pages/ItemDetailPage'
+import LocationsPage from './pages/LocationsPage'
+import CategoriesPage from './pages/CategoriesPage'
+import StaffPage from './pages/StaffPage'
 
 export default function App() {
   return (
@@ -14,6 +19,13 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
               <Route index element={<DashboardPage />} />
+              <Route path="items" element={<ItemsPage />} />
+              <Route path="items/:id" element={<ItemDetailPage />} />
+              <Route path="locations" element={<LocationsPage />} />
+              <Route element={<RequireAuth role="manager" />}>
+                <Route path="categories" element={<CategoriesPage />} />
+                <Route path="staff" element={<StaffPage />} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
