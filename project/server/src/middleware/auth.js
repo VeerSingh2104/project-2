@@ -1,0 +1,47 @@
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env.js';
+import { User } from '../models/User.js';
+import { HttpError } from '../utils/HttpError.js';
+
+export function signToken(user) {
+  return jwt.sign({ sub: user._id.toString() }, env.jwtSecret, {
+    expiresIn: env.jwtExpiresIn,
+  });
+}
+
+// Verifies the Bearer token and loads the user fresh from the database.
+// The token only carries the user id, not the role: reloading means a role
+// change or deactivation takes effect on the very next request rather than
+// when the token happens to expire.
+export async function requireAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  const [scheme, token] = header.split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    throw HttpError.unauthorized();
+  }
+
+  let payload;
+  try {
+    payload = jwt.verify(token, env.jwtSecret);
+  } catch {
+    throw HttpError.unauthorized('Session expired or invalid, please sign in again');
+  }
+
+  const user = await User.findById(payload.sub);
+  if (!user || !user.active) {
+    throw HttpError.unauthorized('Account not found or disabled');
+  }
+
+  req.user = user;
+  next();
+}
+
+// Usage: router.post('/items', requireAuth, requireRole('manager'), handler)
+export function requireRole(...roles) {
+  return (req, _res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      throw HttpError.forbidden();
+    }
+    next();
+  };
+}
