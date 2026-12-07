@@ -1,0 +1,20 @@
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from './AuthContext'
+
+// Route guard for the UI only. It decides what to *show*; the server
+// independently rejects any request the user isn't allowed to make.
+export function RequireAuth({ role }) {
+  const { user, checking } = useAuth()
+  const location = useLocation()
+
+  if (checking) {
+    return <div className="p-8 text-slate-500">Loading…</div>
+  }
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
+  if (role && user.role !== role) {
+    return <Navigate to="/" replace />
+  }
+  return <Outlet />
+}
