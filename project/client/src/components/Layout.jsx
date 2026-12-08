@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useState } from 'react'
-import { Boxes, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, Users } from 'lucide-react'
+import { Boxes, ChevronDown, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, Users } from 'lucide-react'
 import ChangePasswordModal from './ChangePasswordModal'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAuth } from '../auth/AuthContext'
@@ -90,17 +90,23 @@ export default function Layout() {
             </motion.span>
           </AnimatePresence>
 
-          <div className="ml-auto dropdown dropdown-end">
-            <div tabIndex={0} role="button" className="btn btn-ghost btn-sm gap-2 normal-case">
+          <div className="group ml-auto dropdown dropdown-end">
+            <div
+              tabIndex={0}
+              role="button"
+              aria-label="Account menu"
+              className="flex cursor-pointer items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 transition-colors duration-200 hover:border-base-300 hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary"
+            >
               <div className="avatar avatar-placeholder">
                 <div className="w-8 rounded-full bg-primary text-primary-content">
                   <span className="text-xs font-semibold">{initials}</span>
                 </div>
               </div>
-              <span className="hidden text-left leading-tight sm:block">
-                <span className="block text-sm font-medium">{user.name}</span>
+              <span className="hidden pr-1 text-left leading-tight sm:block">
+                <span className="block max-w-48 truncate text-sm font-medium">{user.name}</span>
                 <span className="block text-xs capitalize text-base-content/50">{user.role}</span>
               </span>
+              <ChevronDown className="hidden size-4 text-base-content/40 transition-transform duration-200 group-focus-within:rotate-180 sm:block" />
             </div>
             <ul tabIndex={0} className="menu dropdown-content z-40 mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
               <li className="menu-title truncate">{user.email}</li>
