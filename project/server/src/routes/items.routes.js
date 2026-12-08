@@ -9,6 +9,7 @@ import { nonEmptyText, objectId } from '../utils/schemas.js';
 import { createItem, setArchived, updateItem } from '../services/itemService.js';
 import { movementHistory, onHandByLocation, recordMovement } from '../services/stockService.js';
 import { Location } from '../models/Location.js';
+import { listItems } from '../services/itemQueryService.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -47,15 +48,37 @@ export function itemToPublic(item) {
   };
 }
 
-// Temporary simple list. Module 4 replaces this with server-side search,
-// filters (category, location, archived, low stock), sorting and pagination.
+// Query-string values arrive as strings, so numbers and booleans are coerced here.
+const listQuery = z
+  .object({
+    q: z.string().trim().max(100).optional(),
+    category: objectId.optional(),
+    location: objectId.optional(),
+    // 'false' = active only (the default day-to-day list), 'true' = archived only, 'all' = both.
+    archived: z.enum(['false', 'true', 'all']).default('false'),
+    lowStock: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+    sort: z.enum(['name', 'onHand', 'reorderLevel']).default('name'),
+    dir: z.enum(['asc', 'desc']).default('asc'),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
 router.get('/', async (req, res) => {
-  const archived = req.query.archived === 'true';
-  const items = await Item.find({ archived })
-    .populate('category', 'name')
-    .sort({ name: 1 })
-    .limit(100);
-  res.json({ items: items.map(itemToPublic) });
+  const query = parse(listQuery, req.query);
+  const result = await listItems(query);
+  res.json({
+    items: result.rows.map((row) => ({
+      ...itemToPublic(row),
+      onHand: row.onHand,
+      ...(query.location ? { locationOnHand: row.locationOnHand } : {}),
+      lowStock: row.lowStock,
+    })),
+    total: result.total,
+    page: result.page,
+    pageSize: result.pageSize,
+    totalPages: result.totalPages,
+  });
 });
 
 router.get('/:id', async (req, res) => {
