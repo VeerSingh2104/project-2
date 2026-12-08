@@ -5,8 +5,8 @@ import { useApi } from '../hooks/useApi'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
 import ItemFormModal from '../components/ItemFormModal'
-import { Archive, ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronLeft, ChevronRight, FilterX, Plus, Search, TriangleAlert } from 'lucide-react'
-import { Badge, Button, ErrorBanner, PageHeader, Table } from '../components/ui'
+import { Archive, ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Plus, Search, TriangleAlert } from 'lucide-react'
+import { Badge, Button, ErrorBanner, PageHeader, Pagination, Table } from '../components/ui'
 
 // Every filter lives in the URL, so refresh, back/forward and shared links all
 // reproduce the same list. Only non-default values are written, which keeps
@@ -213,40 +213,6 @@ export default function ItemsPage() {
           />
         )}
       </AnimatePresence>
-    </div>
-  )
-}
-
-function Pagination({ data, onPage }) {
-  const { total, page, pageSize, totalPages } = data
-  const first = total === 0 ? 0 : (page - 1) * pageSize + 1
-  const last = Math.min(page * pageSize, total)
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/60">
-      <span>
-        {total === 0 ? 'No matches' : `Showing ${first}–${last} of ${total} item${total === 1 ? '' : 's'}`}
-      </span>
-      <div className="join">
-        <Button
-          variant="secondary"
-          className="join-item"
-          icon={ChevronLeft}
-          aria-label="Previous page"
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
-        />
-        <span className="join-item btn btn-sm pointer-events-none border-base-300 bg-base-100 font-normal">
-          Page {Math.min(page, totalPages)} of {totalPages}
-        </span>
-        <Button
-          variant="secondary"
-          className="join-item"
-          icon={ChevronRight}
-          aria-label="Next page"
-          disabled={page >= totalPages}
-          onClick={() => onPage(page + 1)}
-        />
-      </div>
     </div>
   )
 }

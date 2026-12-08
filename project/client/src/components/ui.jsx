@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
-import { CircleAlert, Inbox, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Inbox, X } from 'lucide-react'
 import { ease } from './motionPresets'
 
 const buttonStyles = {
@@ -218,6 +218,41 @@ export function Loading({ label = 'Loading…' }) {
     <div className="flex items-center gap-2 py-6 text-sm text-base-content/60">
       <span className="loading loading-spinner loading-sm text-primary" />
       {label}
+    </div>
+  )
+}
+
+// Page controls for any paged API response ({ total, page, pageSize, totalPages }).
+export function Pagination({ data, onPage, noun = 'item' }) {
+  const { total, page, pageSize, totalPages } = data
+  const first = total === 0 ? 0 : (page - 1) * pageSize + 1
+  const last = Math.min(page * pageSize, total)
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/60">
+      <span>
+        {total === 0 ? 'No matches' : `Showing ${first}–${last} of ${total} ${noun}${total === 1 ? '' : 's'}`}
+      </span>
+      <div className="join">
+        <Button
+          variant="secondary"
+          className="join-item"
+          icon={ChevronLeft}
+          aria-label="Previous page"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+        />
+        <span className="join-item btn btn-sm pointer-events-none border-base-300 bg-base-100 font-normal">
+          Page {Math.min(page, totalPages)} of {totalPages}
+        </span>
+        <Button
+          variant="secondary"
+          className="join-item"
+          icon={ChevronRight}
+          aria-label="Next page"
+          disabled={page >= totalPages}
+          onClick={() => onPage(page + 1)}
+        />
+      </div>
     </div>
   )
 }

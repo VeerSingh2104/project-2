@@ -1,16 +1,18 @@
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useState } from 'react'
-import { Boxes, ChevronDown, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, Users } from 'lucide-react'
+import { Boxes, ChevronDown, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, TriangleAlert, Users } from 'lucide-react'
 import ChangePasswordModal from './ChangePasswordModal'
 import ConnectionStatus from './ConnectionStatus'
 import NotificationBell from './NotificationBell'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAuth } from '../auth/AuthContext'
+import { useApi } from '../hooks/useApi'
 import { ease } from './motionPresets'
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/items', label: 'Items', icon: Package },
+  { to: '/alerts', label: 'Low stock', icon: TriangleAlert, badge: 'alerts' },
   { to: '/locations', label: 'Locations', icon: MapPin },
 ]
 const MANAGER_NAV = [
@@ -20,7 +22,7 @@ const MANAGER_NAV = [
 
 const DRAWER_ID = 'app-drawer'
 
-function NavItem({ to, label, icon: Icon, end }) {
+function NavItem({ to, label, icon: Icon, end, count }) {
   return (
     <li>
       <NavLink
@@ -49,6 +51,20 @@ function NavItem({ to, label, icon: Icon, end }) {
             )}
             <Icon className="relative size-5 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
             <span className="relative">{label}</span>
+            {/* Goal 10: the alert count, always visible in the navigation.
+                Keyed on the number so each change pops. */}
+            {count > 0 && (
+              <motion.span
+                key={count}
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 600, damping: 20 }}
+                className="badge badge-error badge-sm num relative ml-auto border-0 font-semibold"
+                aria-label={`${count} active low-stock alert${count === 1 ? '' : 's'}`}
+              >
+                {count > 99 ? '99+' : count}
+              </motion.span>
+            )}
           </>
         )}
       </NavLink>
@@ -60,6 +76,8 @@ export default function Layout() {
   const { user, logout, isManager } = useAuth()
   const [changingPassword, setChangingPassword] = useState(false)
   const { pathname } = useLocation()
+  // Refetched by the sync bus whenever stock, items or reorder levels change.
+  const alertCount = useApi('/alerts/count').data?.active ?? 0
   // Captured per render so the page fading out keeps its own content.
   const outlet = useOutlet()
   const current = [...NAV, ...MANAGER_NAV].find((n) => (n.end ? pathname === n.to : pathname.startsWith(n.to)))
@@ -193,7 +211,7 @@ export default function Layout() {
           </div>
           <ul className="menu w-full gap-1 px-3">
             {NAV.map((n) => (
-              <NavItem key={n.to} {...n} />
+              <NavItem key={n.to} {...n} count={n.badge === 'alerts' ? alertCount : 0} />
             ))}
             {isManager && (
               <>

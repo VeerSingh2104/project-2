@@ -11,6 +11,7 @@ import SignupPage from './pages/SignupPage'
 import DashboardPage from './pages/DashboardPage'
 import ItemsPage from './pages/ItemsPage'
 import ItemDetailPage from './pages/ItemDetailPage'
+import AlertsPage from './pages/AlertsPage'
 import LocationsPage from './pages/LocationsPage'
 import CategoriesPage from './pages/CategoriesPage'
 import StaffPage from './pages/StaffPage'
@@ -31,6 +32,7 @@ export default function App() {
                   <Route path="dashboard" element={<DashboardPage />} />
                   <Route path="items" element={<ItemsPage />} />
                   <Route path="items/:id" element={<ItemDetailPage />} />
+                  <Route path="alerts" element={<AlertsPage />} />
                   <Route path="locations" element={<LocationsPage />} />
                   <Route element={<RequireAuth role="manager" />}>
                     <Route path="categories" element={<CategoriesPage />} />
