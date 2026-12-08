@@ -27,9 +27,14 @@ export async function requireAuth(req, _res, next) {
     throw HttpError.unauthorized('Session expired or invalid, please sign in again');
   }
 
-  const user = await User.findById(payload.sub);
+  const user = await User.findById(payload.sub).select('+passwordChangedAt');
   if (!user || !user.active) {
     throw HttpError.unauthorized('Account not found or disabled');
+  }
+  // iat is in whole seconds, so compare at that resolution: the fresh token
+  // handed back by change-password (same second) stays valid.
+  if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+    throw HttpError.unauthorized('Your password was changed, please sign in again');
   }
 
   req.user = user;

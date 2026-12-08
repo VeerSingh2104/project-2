@@ -19,6 +19,9 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: Object.values(ROLES), required: true },
     active: { type: Boolean, default: true },
+    // Tokens issued before this moment are rejected (see requireAuth), so
+    // changing the password signs out every other session.
+    passwordChangedAt: { type: Date, select: false },
     // Many-to-many with Location, stored as an array on the user side.
     // Only meaningful for staff: managers can act at every location.
     assignedLocations: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Location' }],

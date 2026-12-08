@@ -5,7 +5,7 @@ import { Location } from '../models/Location.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
-import { nonEmptyText, objectId } from '../utils/schemas.js';
+import { nonEmptyText, objectId, password } from '../utils/schemas.js';
 
 // User management is manager-only end to end.
 const router = Router();
@@ -15,7 +15,7 @@ const createBody = z.object({
   email: z.string().trim().toLowerCase().email(),
   name: nonEmptyText(80),
   role: z.enum(Object.values(ROLES)),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+  password,
 });
 
 const assignmentsBody = z.object({
