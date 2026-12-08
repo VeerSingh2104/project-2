@@ -1,6 +1,7 @@
 // Shared UI primitives built on DaisyUI component classes and lucide icons,
 // so every page shares one look and the theme lives in index.css.
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAutoAnimate } from '@formkit/auto-animate/react'
 import { CircleAlert, Inbox, X } from 'lucide-react'
@@ -120,8 +121,11 @@ export function Modal({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  // Rendered on <body> through a portal: an ancestor with a CSS transform or
+  // filter (like the page transition wrapper) would otherwise trap
+  // position:fixed and clip the dialog to that ancestor.
   // Callers render it inside <AnimatePresence> so the exit animation plays.
-  return (
+  return createPortal(
     <div className="modal modal-open modal-bottom bg-transparent sm:modal-middle" role="dialog" aria-label={title}>
       <motion.div
         className="modal-backdrop bg-neutral/40 backdrop-blur-sm"
@@ -153,7 +157,8 @@ export function Modal({ title, onClose, children }) {
         </div>
         {children}
       </motion.div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
