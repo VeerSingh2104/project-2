@@ -2,6 +2,8 @@ import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useState } from 'react'
 import { Boxes, ChevronDown, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, Users } from 'lucide-react'
 import ChangePasswordModal from './ChangePasswordModal'
+import ConnectionStatus from './ConnectionStatus'
+import NotificationBell from './NotificationBell'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAuth } from '../auth/AuthContext'
 import { ease } from './motionPresets'
@@ -90,7 +92,11 @@ export default function Layout() {
             </motion.span>
           </AnimatePresence>
 
-          <div className="group ml-auto dropdown dropdown-end">
+          <div className="ml-auto flex items-center gap-1.5">
+            <ConnectionStatus />
+            <NotificationBell />
+          </div>
+          <div className="group dropdown dropdown-end ml-1">
             <div
               tabIndex={0}
               role="button"

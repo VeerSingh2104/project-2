@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { onSync, pathDependsOn } from '../realtime/syncBus'
+
+// Bursts of changes (a seed run, a busy shift) collapse into one refetch.
+const SYNC_DEBOUNCE_MS = 250
 
 // Loads `path` on mount and whenever it changes. `reload()` refetches,
 // e.g. after a create/edit. Pass null to skip loading.
+//
+// It also stays in sync: when the realtime feed reports a change to data this
+// path depends on (see realtime/syncBus.js), it refetches by itself.
 //
 // Each response is stored with the request key it answered, so `loading` is
 // simply "the latest result isn't for the current key yet". Stale data stays
@@ -24,11 +31,27 @@ export function useApi(path) {
     }
   }, [key, path])
 
+  useEffect(() => {
+    if (!path) return
+    let timer
+    const unsubscribe = onSync((collection) => {
+      if (!pathDependsOn(path, collection)) return
+      clearTimeout(timer)
+      timer = setTimeout(() => setVersion((v) => v + 1), SYNC_DEBOUNCE_MS)
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+    }
+  }, [path])
+
   const reload = useCallback(() => setVersion((v) => v + 1), [])
   return {
     data: result.data,
     error: result.error,
-    loading: Boolean(key) && result.key !== key,
+    // A background sync refetch keeps showing the current data, so it does
+    // not count as loading; only a first load or a path change does.
+    loading: Boolean(key) && result.key?.split('#')[0] !== path,
     reload,
   }
 }

@@ -1,7 +1,7 @@
 // Thin wrapper around fetch: adds the base URL and auth header, parses JSON,
 // and turns non-2xx responses into an ApiError the UI can display.
 
-const BASE_URL = import.meta.env.VITE_API_URL || ''
+export const BASE_URL = import.meta.env.VITE_API_URL || ''
 const TOKEN_KEY = 'inventory.token'
 
 export const tokenStore = {

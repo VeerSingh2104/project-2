@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
+import { RealtimeProvider } from './realtime/RealtimeContext'
 import Layout from './components/Layout'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
@@ -20,24 +21,26 @@ export default function App() {
       <AuthProvider>
         <Toaster position="top-right" richColors closeButton />
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
-            <Route element={<RequireAuth />}>
-              <Route element={<Layout />}>
-                <Route path="dashboard" element={<DashboardPage />} />
-                <Route path="items" element={<ItemsPage />} />
-                <Route path="items/:id" element={<ItemDetailPage />} />
-                <Route path="locations" element={<LocationsPage />} />
-                <Route element={<RequireAuth role="manager" />}>
-                  <Route path="categories" element={<CategoriesPage />} />
-                  <Route path="staff" element={<StaffPage />} />
+          <RealtimeProvider>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/signup" element={<SignupPage />} />
+              <Route element={<RequireAuth />}>
+                <Route element={<Layout />}>
+                  <Route path="dashboard" element={<DashboardPage />} />
+                  <Route path="items" element={<ItemsPage />} />
+                  <Route path="items/:id" element={<ItemDetailPage />} />
+                  <Route path="locations" element={<LocationsPage />} />
+                  <Route element={<RequireAuth role="manager" />}>
+                    <Route path="categories" element={<CategoriesPage />} />
+                    <Route path="staff" element={<StaffPage />} />
+                  </Route>
                 </Route>
               </Route>
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </RealtimeProvider>
         </BrowserRouter>
       </AuthProvider>
     </MotionConfig>

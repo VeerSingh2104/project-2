@@ -9,6 +9,8 @@ export default defineConfig({
     // it to the Express server, so there is no CORS to deal with locally.
     proxy: {
       '/api': 'http://localhost:4000',
+      // Realtime notifications (Socket.IO), including the WebSocket upgrade.
+      '/socket.io': { target: 'http://localhost:4000', ws: true },
     },
   },
 })

@@ -57,12 +57,19 @@ export function AuthProvider({ children }) {
     tokenStore.set(data.token)
   }, [])
 
+  // Re-read my own account (role, assigned locations) after it changed elsewhere.
+  const refreshUser = useCallback(async () => {
+    const data = await api('/auth/me')
+    setUser(data.user)
+  }, [])
+
   const value = {
     user,
     checking,
     login,
     signup,
     changePassword,
+    refreshUser,
     logout,
     isManager: user?.role === 'manager',
   }
