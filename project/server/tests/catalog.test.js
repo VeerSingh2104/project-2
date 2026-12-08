@@ -2,8 +2,11 @@
 // (create / edit / archive / restore) and staff-location assignments.
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, resetDb, closeDb } from './helpers.js';
-import { ItemEvent } from '../src/models/ItemEvent.js';
+import { api, resetDb, closeDb, sql, MISSING_ID } from './helpers.js';
+
+// The item history table in the test schema, for checks below the API.
+const events = `"${process.env.DB_SCHEMA}".item_events`;
+const eventsOf = (itemId) => sql.unsafe(`SELECT * FROM ${events} WHERE item_id = $1 ORDER BY at, seq`, [itemId]);
 
 let ctx;
 let M; // manager client
@@ -55,12 +58,12 @@ describe('locations and assignments', () => {
 
   test('staff cannot manage users or assignments', async () => {
     assert.equal((await S.get('/api/users')).status, 403);
-    const res = await S.put(`/api/users/${ctx.staff._id}/locations`).send({ locationIds: [wh.id] });
+    const res = await S.put(`/api/users/${ctx.staff.id}/locations`).send({ locationIds: [wh.id] });
     assert.equal(res.status, 403);
   });
 
   test('manager assigns staff to locations; staff sees where they can act', async () => {
-    const res = await M.put(`/api/users/${ctx.staff._id}/locations`).send({ locationIds: [wh.id, wh.id] });
+    const res = await M.put(`/api/users/${ctx.staff.id}/locations`).send({ locationIds: [wh.id, wh.id] });
     assert.equal(res.status, 200);
     assert.equal(res.body.user.assignedLocations.length, 1, 'duplicates collapse');
 
@@ -89,9 +92,9 @@ describe('locations and assignments', () => {
   });
 
   test('rejects assigning managers or unknown locations', async () => {
-    const toManager = await M.put(`/api/users/${ctx.manager._id}/locations`).send({ locationIds: [wh.id] });
+    const toManager = await M.put(`/api/users/${ctx.manager.id}/locations`).send({ locationIds: [wh.id] });
     assert.equal(toManager.status, 400);
-    const unknown = await M.put(`/api/users/${ctx.staff._id}/locations`).send({ locationIds: ['0123456789abcdef01234567'] });
+    const unknown = await M.put(`/api/users/${ctx.staff.id}/locations`).send({ locationIds: [MISSING_ID] });
     assert.equal(unknown.status, 400);
   });
 });
@@ -136,7 +139,7 @@ describe('items', () => {
     const fields = bad.body.details.map((d) => d.field).sort();
     assert.deepEqual(fields, ['reorderLevel', 'unit']);
 
-    const noCat = await M.post('/api/items').send({ ...validItem(), sku: 'NEW-2', category: '0123456789abcdef01234567' });
+    const noCat = await M.post('/api/items').send({ ...validItem(), sku: 'NEW-2', category: MISSING_ID });
     assert.equal(noCat.status, 400);
   });
 
@@ -150,18 +153,18 @@ describe('items', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.item.category.name, 'Tools');
 
-    const ev = await ItemEvent.findOne({ item: item.id, type: 'updated' }).lean();
+    const ev = (await eventsOf(item.id)).find((e) => e.type === 'updated');
     const byField = Object.fromEntries(ev.changes.map((c) => [c.field, c]));
     assert.deepEqual(byField.name, { field: 'name', from: 'Wood screw 4x40', to: 'Wood screw 4x45' });
     assert.deepEqual(byField.reorderLevel, { field: 'reorderLevel', from: 10, to: 25 });
     assert.deepEqual(byField.category, { field: 'category', from: 'Fasteners', to: 'Tools' });
-    assert.equal(ev.actor.toString(), ctx.manager._id.toString());
+    assert.equal(ev.actor_id, ctx.manager.id);
   });
 
   test('a no-op edit records nothing', async () => {
-    const before = await ItemEvent.countDocuments({ item: item.id });
+    const before = (await eventsOf(item.id)).length;
     await M.patch(`/api/items/${item.id}`).send({ reorderLevel: 25 });
-    assert.equal(await ItemEvent.countDocuments({ item: item.id }), before);
+    assert.equal((await eventsOf(item.id)).length, before);
   });
 
   test('staff cannot edit, archive or restore', async () => {
@@ -181,7 +184,7 @@ describe('items', () => {
     assert.equal(archivedList.includes(item.id), true);
 
     await M.post(`/api/items/${item.id}/restore`);
-    const types = (await ItemEvent.find({ item: item.id }).sort({ at: 1, _id: 1 })).map((e) => e.type);
+    const types = (await eventsOf(item.id)).map((e) => e.type);
     assert.deepEqual(types, ['created', 'updated', 'archived', 'restored']);
   });
 
@@ -193,13 +196,19 @@ describe('items', () => {
 });
 
 describe('item history is append-only', () => {
-  test('updates and deletes through the model are refused', async () => {
-    const ev = await ItemEvent.findOne();
-    await assert.rejects(ItemEvent.updateOne({ _id: ev._id }, { type: 'note' }), /append-only/);
-    await assert.rejects(ItemEvent.deleteMany({}), /append-only/);
-    await assert.rejects(ItemEvent.findByIdAndDelete(ev._id), /append-only/);
-    ev.note = 'tampered';
-    await assert.rejects(ev.save(), /append-only/);
-    await assert.rejects(ev.deleteOne(), /append-only/);
+  test('the database itself refuses UPDATE, DELETE and TRUNCATE, even as the owner', async () => {
+    const [ev] = await sql.unsafe(`SELECT id FROM ${events} LIMIT 1`);
+    await assert.rejects(sql.unsafe(`UPDATE ${events} SET type = 'note' WHERE id = $1`, [ev.id]), /append-only/);
+    await assert.rejects(sql.unsafe(`UPDATE ${events} SET at = now()`), /append-only/);
+    await assert.rejects(sql.unsafe(`DELETE FROM ${events} WHERE id = $1`, [ev.id]), /append-only/);
+    await assert.rejects(sql.unsafe(`DELETE FROM ${events}`), /append-only/);
+    await assert.rejects(sql.unsafe(`TRUNCATE ${events}`), /append-only/);
+    const [{ count }] = await sql.unsafe(`SELECT count(*)::int AS count FROM ${events} WHERE id = $1`, [ev.id]);
+    assert.equal(count, 1);
+  });
+
+  test("an item's SKU cannot be changed in the database either", async () => {
+    const items = `"${process.env.DB_SCHEMA}".items`;
+    await assert.rejects(sql.unsafe(`UPDATE ${items} SET sku = 'CHANGED'`), /SKU cannot be changed/);
   });
 });

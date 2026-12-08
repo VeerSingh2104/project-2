@@ -1,10 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { User } from '../models/User.js';
+import { findUserById } from '../db/users.js';
 import { HttpError } from '../utils/HttpError.js';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function signToken(user) {
-  return jwt.sign({ sub: user._id.toString() }, env.jwtSecret, {
+  return jwt.sign({ sub: user.id }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
   });
 }
@@ -33,7 +35,8 @@ export async function userFromToken(token) {
     throw HttpError.unauthorized('Session expired or invalid, please sign in again');
   }
 
-  const user = await User.findById(payload.sub).select('+passwordChangedAt');
+  // A token for a user id that is not a uuid can't match anyone.
+  const user = UUID.test(String(payload.sub)) ? await findUserById(payload.sub) : null;
   if (!user || !user.active) {
     throw HttpError.unauthorized('Account not found or disabled');
   }

@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Location, LOCATION_TYPES } from '../models/Location.js';
-import { User, ROLES } from '../models/User.js';
+import { eq, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { LOCATION_TYPES, locations, userLocations, users } from '../db/schema.js';
+import { canActAt, ROLES } from '../db/users.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
@@ -24,7 +26,7 @@ const createBody = z.object({
 const updateBody = createBody.omit({ code: true }).partial();
 
 const toPublic = (loc, staff) => ({
-  id: loc._id.toString(),
+  id: loc.id,
   code: loc.code,
   name: loc.name,
   type: loc.type,
@@ -36,43 +38,48 @@ const toPublic = (loc, staff) => ({
 // destination). `assignedToMe` tells the UI where this user can record.
 // Managers also get the assigned staff for each location.
 router.get('/', async (req, res) => {
-  const locations = await Location.find().collation({ locale: 'en', strength: 2 }).sort({ name: 1 });
+  const all = await db.select().from(locations).orderBy(sql`lower(${locations.name})`, locations.id);
 
   let staffByLocation = null;
   if (req.user.role === ROLES.MANAGER) {
-    const staff = await User.find({ role: ROLES.STAFF, assignedLocations: { $exists: true, $ne: [] } })
-      .select('name email assignedLocations')
-      .lean();
+    const links = await db
+      .select({ locationId: userLocations.locationId, id: users.id, name: users.name, email: users.email })
+      .from(userLocations)
+      .innerJoin(users, eq(users.id, userLocations.userId))
+      .where(eq(users.role, ROLES.STAFF))
+      .orderBy(users.name);
     staffByLocation = new Map();
-    for (const s of staff) {
-      for (const locId of s.assignedLocations) {
-        const key = locId.toString();
-        if (!staffByLocation.has(key)) staffByLocation.set(key, []);
-        staffByLocation.get(key).push({ id: s._id.toString(), name: s.name, email: s.email });
-      }
+    for (const { locationId, ...person } of links) {
+      if (!staffByLocation.has(locationId)) staffByLocation.set(locationId, []);
+      staffByLocation.get(locationId).push(person);
     }
   }
 
   res.json({
-    locations: locations.map((loc) => ({
-      ...toPublic(loc, staffByLocation ? staffByLocation.get(loc._id.toString()) || [] : null),
-      assignedToMe: req.user.canActAt(loc._id),
+    locations: all.map((loc) => ({
+      ...toPublic(loc, staffByLocation ? staffByLocation.get(loc.id) || [] : null),
+      assignedToMe: canActAt(req.user, loc.id),
     })),
   });
 });
 
+// Code and name clashes are 409s from the unique indexes (error handler).
 router.post('/', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(createBody, req.body);
-  const location = await Location.create({ ...body, updatedBy: req.user._id });
+  const [location] = await db
+    .insert(locations)
+    .values({ ...body, updatedBy: req.user.id })
+    .returning();
   res.status(201).json({ location: toPublic(location) });
 });
 
 router.patch('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(updateBody, req.body);
-  const location = await Location.findByIdAndUpdate(req.params.id, { ...body, updatedBy: req.user._id }, {
-    returnDocument: 'after',
-    runValidators: true,
-  });
+  const [location] = await db
+    .update(locations)
+    .set({ ...body, updatedBy: req.user.id, updatedAt: new Date() })
+    .where(eq(locations.id, req.params.id))
+    .returning();
   if (!location) throw HttpError.notFound('Location not found');
   res.json({ location: toPublic(location) });
 });

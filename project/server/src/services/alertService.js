@@ -1,7 +1,6 @@
 import { Item } from '../models/Item.js';
 import { HttpError } from '../utils/HttpError.js';
 import { withTransaction } from '../utils/transaction.js';
-import { STOCK_LOOKUP } from './itemQueryService.js';
 import { totalOnHand } from './stockService.js';
 
 /**
@@ -18,6 +17,20 @@ import { totalOnHand } from './stockService.js';
  * itemService.updateItem). So a dismissed alert reappears after stock rises
  * above the level and falls back, and not before.
  */
+
+// MongoDB stage, kept here only until alerts move to Postgres (step 2).
+const STOCK_LOOKUP = {
+  $lookup: {
+    from: 'stockmovements',
+    let: { itemId: '$_id' },
+    pipeline: [
+      { $match: { $expr: { $eq: ['$item', '$$itemId'] } } },
+      { $unwind: '$effects' },
+      { $group: { _id: '$effects.location', qty: { $sum: '$effects.delta' } } },
+    ],
+    as: 'stock',
+  },
+};
 
 // Shared start of both queries: active items that are low right now.
 const LOW_ITEMS = [

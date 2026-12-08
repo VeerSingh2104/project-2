@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
 import { nonEmptyText, objectId } from '../utils/schemas.js';
-import { addNote, createItem, itemTimeline, setArchived, updateItem } from '../services/itemService.js';
+import { addNote, createItem, findItem, itemTimeline, setArchived, updateItem } from '../services/itemService.js';
 import { movementHistory, onHandByLocation, recordMovement } from '../services/stockService.js';
 import { Location } from '../models/Location.js';
 import { listItems } from '../services/itemQueryService.js';
@@ -29,18 +29,16 @@ const createBody = z.object({
 // SKU is immutable, so it's not accepted on update.
 const updateBody = createBody.omit({ sku: true }).partial().strict();
 
+// `item` is a row from findItem() or listItems(): item columns + categoryName.
 export function itemToPublic(item) {
-  const category = item.category;
   return {
-    id: item._id.toString(),
+    id: item.id,
     sku: item.sku,
     name: item.name,
     description: item.description,
     unit: item.unit,
     reorderLevel: item.reorderLevel,
-    category: category?._id
-      ? { id: category._id.toString(), name: category.name }
-      : { id: category.toString() },
+    category: { id: item.categoryId, name: item.categoryName },
     archived: item.archived,
     archivedAt: item.archivedAt,
     createdAt: item.createdAt,
@@ -82,7 +80,7 @@ router.get('/', async (req, res) => {
 });
 
 router.get('/:id', async (req, res) => {
-  const item = await Item.findById(req.params.id).populate('category', 'name');
+  const item = await findItem(req.params.id);
   if (!item) throw HttpError.notFound('Item not found');
   res.json({ item: itemToPublic(item) });
 });
@@ -90,26 +88,22 @@ router.get('/:id', async (req, res) => {
 router.post('/', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(createBody, req.body);
   const item = await createItem(body, req.user);
-  await item.populate('category', 'name');
   res.status(201).json({ item: itemToPublic(item) });
 });
 
 router.patch('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(updateBody, req.body);
   const item = await updateItem(req.params.id, body, req.user);
-  await item.populate('category', 'name');
   res.json({ item: itemToPublic(item) });
 });
 
 router.post('/:id/archive', requireRole(ROLES.MANAGER), async (req, res) => {
   const item = await setArchived(req.params.id, true, req.user);
-  await item.populate('category', 'name');
   res.json({ item: itemToPublic(item) });
 });
 
 router.post('/:id/restore', requireRole(ROLES.MANAGER), async (req, res) => {
   const item = await setArchived(req.params.id, false, req.user);
-  await item.populate('category', 'name');
   res.json({ item: itemToPublic(item) });
 });
 
@@ -201,16 +195,16 @@ router.post('/:id/movements', async (req, res) => {
 //
 // There is deliberately no route to edit or delete a timeline entry, for any
 // role: the history is append-only end to end (no route here, and the
-// ItemEvent model refuses updates and deletes underneath).
+// database refuses UPDATE, DELETE and TRUNCATE on item_events underneath).
 
 const noteBody = z.object({ text: nonEmptyText(1000) }).strict();
 
 function eventToPublic(e) {
   return {
-    id: e._id.toString(),
+    id: e.id,
     type: e.type,
     at: e.at,
-    actor: e.actor?._id ? { id: e.actor._id.toString(), name: e.actor.name, role: e.actor.role } : null,
+    actor: e.actor?.id ? { id: e.actor.id, name: e.actor.name, role: e.actor.role } : null,
     ...(e.changes?.length ? { changes: e.changes.map(({ field, from, to }) => ({ field, from, to })) } : {}),
     ...(e.type === 'note' ? { note: e.note } : {}),
   };

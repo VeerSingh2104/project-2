@@ -9,8 +9,23 @@ function required(name) {
   return value;
 }
 
+// The Postgres schema the app's tables live in. Never "public": Supabase's
+// Data API exposes that one. The test suite uses its own (inventory_test).
+function dbSchema() {
+  const name = process.env.DB_SCHEMA || 'inventory';
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(name) || name === 'public') {
+    throw new Error(`DB_SCHEMA must be a lower-case identifier other than "public", got "${name}"`);
+  }
+  return name;
+}
+
 export const env = {
   port: Number(process.env.PORT) || 4000,
+  // Postgres (Supabase session pooler in dev and production). Checked where
+  // the pool is created, so scripts that never touch the DB don't need it.
+  databaseUrl: process.env.DATABASE_URL,
+  dbSchema: dbSchema(),
+  dbPoolMax: Number(process.env.DB_POOL_MAX) || 10,
   mongoUri: required('MONGODB_URI'),
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { Item } from '../models/Item.js';
 import { Location } from '../models/Location.js';
-import { ROLES } from '../models/User.js';
+import { ROLES, canActAt } from '../db/users.js';
 import { StockMovement, MOVEMENT_KINDS, buildEffects } from '../models/StockMovement.js';
 import { HttpError } from '../utils/HttpError.js';
 import { withTransaction } from '../utils/transaction.js';
@@ -32,7 +32,7 @@ function assertAllowed(user, { kind, location }) {
   }
   // Staff act only where they're assigned. For a transfer that's the source:
   // the person sending stock out is the one recording it.
-  if (!user.canActAt(location)) {
+  if (!canActAt(user, location)) {
     throw HttpError.forbidden('You are not assigned to that location');
   }
 }

@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { User, ROLES } from '../models/User.js';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { users } from '../db/schema.js';
+import { checkPassword, createUser, findUserByEmail, hashPassword, ROLES, userToPublic } from '../db/users.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { loginLimiter, signupLimiter } from '../middleware/rateLimits.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -34,15 +37,15 @@ const changePasswordSchema = z
 router.post('/login', loginLimiter, async (req, res) => {
   const { email, password } = parse(loginSchema, req.body);
 
-  const user = await User.findOne({ email }).select('+passwordHash');
+  const user = await findUserByEmail(email);
   // Same message whether the email or the password is wrong, so the
   // endpoint can't be used to discover which emails have accounts.
-  const ok = user && user.active && (await user.checkPassword(password));
+  const ok = user && user.active && (await checkPassword(user, password));
   if (!ok) {
     throw HttpError.unauthorized('Incorrect email or password');
   }
 
-  res.json({ token: signToken(user), user: user.toPublic() });
+  res.json({ token: signToken(user), user: userToPublic(user) });
 });
 
 // Public self sign-up. Always creates staff with no assigned locations: they
@@ -50,18 +53,12 @@ router.post('/login', loginLimiter, async (req, res) => {
 router.post('/signup', signupLimiter, async (req, res) => {
   const { password, ...fields } = parse(signupSchema, req.body);
   // A duplicate email surfaces as a 409 from the unique index (error handler).
-  const user = await User.create({
-    ...fields,
-    role: ROLES.STAFF,
-    assignedLocations: [],
-    passwordHash: await User.hashPassword(password),
-  });
-  res.status(201).json({ token: signToken(user), user: user.toPublic() });
+  const user = await createUser({ ...fields, role: ROLES.STAFF, password });
+  res.status(201).json({ token: signToken(user), user: userToPublic(user) });
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  await req.user.populate('assignedLocations', 'code name');
-  res.json({ user: req.user.toPublic() });
+  res.json({ user: userToPublic(req.user) });
 });
 
 // Changing the password ends every other session (requireAuth rejects tokens
@@ -69,16 +66,17 @@ router.get('/me', requireAuth, async (req, res) => {
 // returned here.
 router.post('/change-password', requireAuth, loginLimiter, async (req, res) => {
   const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
-  const user = await User.findById(req.user._id).select('+passwordHash');
-  if (!(await user.checkPassword(currentPassword))) {
+  if (!(await checkPassword(req.user, currentPassword))) {
     throw HttpError.badRequest('Current password is incorrect', [
       { field: 'currentPassword', message: 'Current password is incorrect' },
     ]);
   }
-  user.passwordHash = await User.hashPassword(newPassword);
-  user.passwordChangedAt = new Date();
-  await user.save();
-  res.json({ token: signToken(user) });
+  const now = new Date();
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(newPassword), passwordChangedAt: now, updatedAt: now })
+    .where(eq(users.id, req.user.id));
+  res.json({ token: signToken(req.user) });
 });
 
 export default router;

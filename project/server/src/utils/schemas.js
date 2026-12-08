@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 // Shared zod building blocks for request validation.
-export const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Must be a valid id');
+// Ids are Postgres uuids.
+export const id = z.string().uuid('Must be a valid id');
+// Old name, kept while the remaining routes move over from MongoDB.
+export const objectId = id;
 
 export const nonEmptyText = (max) => z.string().trim().min(1, 'Required').max(max);
 
