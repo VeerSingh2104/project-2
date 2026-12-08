@@ -18,7 +18,7 @@ export function RequireAuth({ role }) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
   if (role && user.role !== role) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/dashboard" replace />
   }
   return <Outlet />
 }

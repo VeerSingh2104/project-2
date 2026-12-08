@@ -1,11 +1,13 @@
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
-import { Boxes, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, Users } from 'lucide-react'
+import { useState } from 'react'
+import { Boxes, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, Users } from 'lucide-react'
+import ChangePasswordModal from './ChangePasswordModal'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAuth } from '../auth/AuthContext'
 import { ease } from './motionPresets'
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/items', label: 'Items', icon: Package },
   { to: '/locations', label: 'Locations', icon: MapPin },
 ]
@@ -54,6 +56,7 @@ function NavItem({ to, label, icon: Icon, end }) {
 
 export default function Layout() {
   const { user, logout, isManager } = useAuth()
+  const [changingPassword, setChangingPassword] = useState(false)
   const { pathname } = useLocation()
   // Captured per render so the page fading out keeps its own content.
   const outlet = useOutlet()
@@ -101,6 +104,17 @@ export default function Layout() {
             </div>
             <ul tabIndex={0} className="menu dropdown-content z-40 mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
               <li className="menu-title truncate">{user.email}</li>
+              <li>
+                <button
+                  onClick={() => {
+                    document.activeElement?.blur() // close the dropdown
+                    setChangingPassword(true)
+                  }}
+                >
+                  <KeyRound className="size-4" />
+                  Change password
+                </button>
+              </li>
               <li>
                 <button onClick={logout} className="text-error">
                   <LogOut className="size-4" />
@@ -159,6 +173,10 @@ export default function Layout() {
           </ul>
         </aside>
       </div>
+
+      <AnimatePresence>
+        {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
+      </AnimatePresence>
     </div>
   )
 }

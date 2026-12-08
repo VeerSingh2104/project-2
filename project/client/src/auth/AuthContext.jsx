@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { api, tokenStore, UNAUTHORIZED_EVENT } from '../api/client'
 
 const AuthContext = createContext(null)
@@ -22,22 +23,46 @@ export function AuthProvider({ children }) {
       .finally(() => setChecking(false))
   }, [])
 
+  // Any request answered with 401 (expired token, password changed on
+  // another device, account disabled) signs the user out, with a reason.
   useEffect(() => {
-    window.addEventListener(UNAUTHORIZED_EVENT, logout)
-    return () => window.removeEventListener(UNAUTHORIZED_EVENT, logout)
+    const onUnauthorized = () => {
+      if (tokenStore.get()) toast.info('Your session ended. Please sign in again.')
+      logout()
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
   }, [logout])
 
-  const login = useCallback(async (email, password) => {
-    const data = await api('/auth/login', { method: 'POST', body: { email, password } })
+  const startSession = useCallback((data) => {
     tokenStore.set(data.token)
     setUser(data.user)
     return data.user
+  }, [])
+
+  const login = useCallback(
+    async (email, password) => startSession(await api('/auth/login', { method: 'POST', body: { email, password } })),
+    [startSession]
+  )
+
+  const signup = useCallback(
+    async ({ name, email, password }) =>
+      startSession(await api('/auth/signup', { method: 'POST', body: { name, email, password } })),
+    [startSession]
+  )
+
+  // The server ends every other session; this one carries on with the new token.
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const data = await api('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } })
+    tokenStore.set(data.token)
   }, [])
 
   const value = {
     user,
     checking,
     login,
+    signup,
+    changePassword,
     logout,
     isManager: user?.role === 'manager',
   }

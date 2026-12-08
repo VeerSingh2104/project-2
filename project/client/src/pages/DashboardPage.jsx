@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowRight, ChartColumn, MapPin, Package, Sparkles } from 'lucide-react'
+import { ArrowRight, ChartColumn, Clock, MapPin, Package, Sparkles } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { FadeIn, Stagger, StaggerItem } from '../components/motion'
 
@@ -50,6 +50,21 @@ export default function DashboardPage() {
           </StaggerItem>
         </Stagger>
       </div>
+
+      {user.role === 'staff' && user.assignedLocations.length === 0 && (
+        <FadeIn delay={0.1}>
+          <div role="status" className="alert alert-warning alert-soft">
+            <Clock className="size-5" />
+            <div>
+              <p className="font-semibold">Waiting for a location</p>
+              <p className="text-sm">
+                You can browse items and stock now. A manager needs to assign you to a location before you can record
+                receipts, issues or transfers.
+              </p>
+            </div>
+          </div>
+        </FadeIn>
+      )}
 
       <Stagger className="grid gap-4 sm:grid-cols-2" delay={0.15} step={0.1}>
         {SHORTCUTS.map(({ to, icon: Icon, title, text }) => (
