@@ -9,6 +9,8 @@ const locationSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 80 },
     type: { type: String, enum: LOCATION_TYPES, required: true },
     address: { type: String, trim: true, maxlength: 200, default: '' },
+    // Who last created/changed it (see Category.updatedBy).
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

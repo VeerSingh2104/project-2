@@ -63,13 +63,13 @@ router.get('/', async (req, res) => {
 
 router.post('/', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(createBody, req.body);
-  const location = await Location.create(body);
+  const location = await Location.create({ ...body, updatedBy: req.user._id });
   res.status(201).json({ location: toPublic(location) });
 });
 
 router.patch('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(updateBody, req.body);
-  const location = await Location.findByIdAndUpdate(req.params.id, body, {
+  const location = await Location.findByIdAndUpdate(req.params.id, { ...body, updatedBy: req.user._id }, {
     returnDocument: 'after',
     runValidators: true,
   });

@@ -19,7 +19,13 @@ export async function requireAuth(req, _res, next) {
   if (scheme !== 'Bearer' || !token) {
     throw HttpError.unauthorized();
   }
+  req.user = await userFromToken(token);
+  next();
+}
 
+// Shared by HTTP requests and the realtime socket handshake, so both apply
+// the same session rules. Throws a 401 HttpError when the token is not usable.
+export async function userFromToken(token) {
   let payload;
   try {
     payload = jwt.verify(token, env.jwtSecret);
@@ -36,9 +42,7 @@ export async function requireAuth(req, _res, next) {
   if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
     throw HttpError.unauthorized('Your password was changed, please sign in again');
   }
-
-  req.user = user;
-  next();
+  return user;
 }
 
 // Usage: router.post('/items', requireAuth, requireRole('manager'), handler)

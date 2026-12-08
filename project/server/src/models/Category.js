@@ -5,6 +5,9 @@ import mongoose from 'mongoose';
 const categorySchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 60 },
+    // Who last created/changed it: lets realtime notifications name the person
+    // and skip echoing someone's own change back to them.
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

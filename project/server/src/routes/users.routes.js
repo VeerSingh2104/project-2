@@ -29,7 +29,11 @@ router.get('/', async (_req, res) => {
 
 router.post('/', async (req, res) => {
   const { password, ...fields } = parse(createBody, req.body);
-  const user = await User.create({ ...fields, passwordHash: await User.hashPassword(password) });
+  const user = await User.create({
+    ...fields,
+    passwordHash: await User.hashPassword(password),
+    updatedBy: req.user._id,
+  });
   res.status(201).json({ user: user.toPublic() });
 });
 
@@ -52,6 +56,7 @@ router.put('/:id/locations', async (req, res) => {
   }
 
   user.assignedLocations = uniqueIds;
+  user.updatedBy = req.user._id;
   await user.save();
   await user.populate('assignedLocations', 'code name');
   res.json({ user: user.toPublic() });

@@ -25,6 +25,8 @@ const userSchema = new mongoose.Schema(
     // Many-to-many with Location, stored as an array on the user side.
     // Only meaningful for staff: managers can act at every location.
     assignedLocations: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Location' }],
+    // Manager who created or last changed this account; empty for self sign-up.
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

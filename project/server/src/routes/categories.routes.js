@@ -24,7 +24,7 @@ router.get('/', async (_req, res) => {
 
 router.post('/', requireRole(ROLES.MANAGER), async (req, res) => {
   const { name } = parse(categoryBody, req.body);
-  const category = await Category.create({ name });
+  const category = await Category.create({ name, updatedBy: req.user._id });
   res.status(201).json({ category: toPublic(category) });
 });
 
@@ -34,7 +34,7 @@ router.patch('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   const { name } = parse(categoryBody, req.body);
   const category = await Category.findByIdAndUpdate(
     req.params.id,
-    { name },
+    { name, updatedBy: req.user._id },
     { returnDocument: 'after', runValidators: true }
   );
   if (!category) throw HttpError.notFound('Category not found');
@@ -48,6 +48,9 @@ router.delete('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   if (inUse) {
     throw HttpError.conflict('This category is used by items and cannot be deleted. Rename it instead.');
   }
+  // Stamp who is deleting first, so the realtime feed (which only sees the
+  // id on delete) can still say who did it.
+  await Category.updateOne({ _id: req.params.id }, { updatedBy: req.user._id });
   const deleted = await Category.findByIdAndDelete(req.params.id);
   if (!deleted) throw HttpError.notFound('Category not found');
   res.status(204).end();
