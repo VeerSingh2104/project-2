@@ -8,6 +8,7 @@
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js",
     "seed:users": "node --env-file=.env src/scripts/seedUsers.js",
+    "seed:demo": "node --env-file=.env src/scripts/seedDemo.js",
     "test": "node --env-file=.env --test --test-concurrency=1"
   },
   "engines": {
