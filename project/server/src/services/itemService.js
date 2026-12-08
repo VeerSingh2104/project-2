@@ -73,3 +73,27 @@ export async function setArchived(itemId, archived, actor) {
     return item;
   });
 }
+
+// ---- Timeline (goal 9) ----
+
+// The item's full timeline, oldest first: creation, field changes, archive and
+// restore, and notes, in one ordered stream. Ties on `at` are broken by _id so
+// the order is stable.
+export async function itemTimeline(itemId) {
+  const exists = await Item.exists({ _id: itemId });
+  if (!exists) throw HttpError.notFound('Item not found');
+  return ItemEvent.find({ item: itemId })
+    .sort({ at: 1, _id: 1 })
+    .populate('actor', 'name role')
+    .lean();
+}
+
+// Anyone signed in can leave a note, on active or archived items alike: a note
+// is history, not a stock movement. A single insert, so no transaction needed;
+// like every timeline entry it can never be edited or deleted afterwards.
+export async function addNote(itemId, text, actor) {
+  const exists = await Item.exists({ _id: itemId });
+  if (!exists) throw HttpError.notFound('Item not found');
+  const event = await ItemEvent.create({ item: itemId, type: 'note', note: text, actor: actor._id });
+  return event.populate('actor', 'name role');
+}

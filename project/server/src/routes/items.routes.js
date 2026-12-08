@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
 import { nonEmptyText, objectId } from '../utils/schemas.js';
-import { createItem, setArchived, updateItem } from '../services/itemService.js';
+import { addNote, createItem, itemTimeline, setArchived, updateItem } from '../services/itemService.js';
 import { movementHistory, onHandByLocation, recordMovement } from '../services/stockService.js';
 import { Location } from '../models/Location.js';
 import { listItems } from '../services/itemQueryService.js';
@@ -195,6 +195,36 @@ router.post('/:id/movements', async (req, res) => {
     { path: 'recordedBy', select: 'name' },
   ]);
   res.status(201).json({ movement: movementToPublic(movement) });
+});
+
+// ---- Timeline and notes (goal 9) ----
+//
+// There is deliberately no route to edit or delete a timeline entry, for any
+// role: the history is append-only end to end (no route here, and the
+// ItemEvent model refuses updates and deletes underneath).
+
+const noteBody = z.object({ text: nonEmptyText(1000) }).strict();
+
+function eventToPublic(e) {
+  return {
+    id: e._id.toString(),
+    type: e.type,
+    at: e.at,
+    actor: e.actor?._id ? { id: e.actor._id.toString(), name: e.actor.name, role: e.actor.role } : null,
+    ...(e.changes?.length ? { changes: e.changes.map(({ field, from, to }) => ({ field, from, to })) } : {}),
+    ...(e.type === 'note' ? { note: e.note } : {}),
+  };
+}
+
+router.get('/:id/timeline', async (req, res) => {
+  const events = await itemTimeline(req.params.id);
+  res.json({ events: events.map(eventToPublic) });
+});
+
+router.post('/:id/notes', async (req, res) => {
+  const { text } = parse(noteBody, req.body);
+  const event = await addNote(req.params.id, text, req.user);
+  res.status(201).json({ event: eventToPublic(event) });
 });
 
 export default router;
