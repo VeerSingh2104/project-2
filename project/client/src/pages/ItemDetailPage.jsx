@@ -8,7 +8,6 @@ import {
   ArchiveRestore,
   ArrowLeft,
   ArrowRightLeft,
-  Clock,
   History,
   MapPin,
   Pencil,
@@ -19,6 +18,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
 import ItemFormModal from '../components/ItemFormModal'
+import ItemTimeline from '../components/ItemTimeline'
 import RecordMovementForm from '../components/RecordMovementForm'
 import MovementHistory from '../components/MovementHistory'
 import { Badge, Button, Card, ErrorBanner, Loading, PageHeader } from '../components/ui'
@@ -90,10 +90,9 @@ export default function ItemDetailPage() {
 
       <StockSection item={item} />
 
-      <div className="flex items-center gap-3 rounded-box border border-dashed border-base-300 p-5 text-sm text-base-content/50">
-        <Clock className="size-5" />
-        The item timeline (field changes and notes) arrives in module 5.
-      </div>
+      {/* Keyed on updatedAt: an edit, archive or restore on this page reloads it
+          even without the live feed. */}
+      <ItemTimeline key={item.updatedAt} itemId={item.id} />
 
       <AnimatePresence>
         {editing && (
