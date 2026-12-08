@@ -17,6 +17,10 @@ const itemSchema = new mongoose.Schema(
     archived: { type: Boolean, default: false },
     archivedAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Count of movements recorded. Not a quantity and never read for stock:
+    // every movement bumps it so concurrent movements on one item conflict and
+    // are serialised (see services/stockService.js).
+    ledgerSeq: { type: Number, default: 0, select: false },
   },
   { timestamps: true }
 );

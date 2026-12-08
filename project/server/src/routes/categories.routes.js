@@ -35,7 +35,7 @@ router.patch('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   const category = await Category.findByIdAndUpdate(
     req.params.id,
     { name },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!category) throw HttpError.notFound('Category not found');
   res.json({ category: toPublic(category) });

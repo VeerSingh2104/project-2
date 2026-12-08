@@ -70,7 +70,7 @@ router.post('/', requireRole(ROLES.MANAGER), async (req, res) => {
 router.patch('/:id', requireRole(ROLES.MANAGER), async (req, res) => {
   const body = parse(updateBody, req.body);
   const location = await Location.findByIdAndUpdate(req.params.id, body, {
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   });
   if (!location) throw HttpError.notFound('Location not found');
