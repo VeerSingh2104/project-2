@@ -95,7 +95,9 @@ export default function Layout() {
               tabIndex={0}
               role="button"
               aria-label="Account menu"
-              className="flex cursor-pointer items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 transition-colors duration-200 hover:border-base-300 hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary"
+              // Open state = soft fill (focus-within), not a thick outline; keyboard
+              // focus still gets a light ring.
+              className="flex cursor-pointer items-center gap-2.5 rounded-full border border-transparent py-1 pr-3 pl-1 outline-none transition-colors duration-200 hover:border-base-300 hover:bg-base-200 focus-visible:ring-2 focus-visible:ring-primary/30 group-focus-within:border-base-300 group-focus-within:bg-base-200"
             >
               <div className="avatar avatar-placeholder">
                 <div className="w-8 rounded-full bg-primary text-primary-content">
@@ -108,8 +110,27 @@ export default function Layout() {
               </span>
               <ChevronDown className="hidden size-4 text-base-content/40 transition-transform duration-200 group-focus-within:rotate-180 sm:block" />
             </div>
-            <ul tabIndex={0} className="menu dropdown-content z-40 mt-2 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-              <li className="menu-title truncate">{user.email}</li>
+            <ul
+              tabIndex={0}
+              className="menu dropdown-content z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-2 shadow-xl"
+            >
+              {/* Plain header, not a menu item: min-w-0 lets the email truncate. */}
+              <li className="pointer-events-none mb-1 border-b border-base-300 px-2 pt-1 pb-3">
+                <div className="flex min-w-0 items-center gap-3 p-0">
+                  <div className="avatar avatar-placeholder shrink-0">
+                    <div className="w-10 rounded-full bg-primary text-primary-content">
+                      <span className="text-sm font-semibold">{initials}</span>
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate font-semibold">{user.name}</p>
+                    <p className="truncate text-xs text-base-content/55" title={user.email}>
+                      {user.email}
+                    </p>
+                    <span className="badge badge-primary badge-soft badge-xs mt-1.5 capitalize">{user.role}</span>
+                  </div>
+                </div>
+              </li>
               <li>
                 <button
                   onClick={() => {
