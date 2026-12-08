@@ -1,5 +1,6 @@
-// Fills the database with a realistic demo: users, locations, categories,
-// items and a stock history.
+// Fills the database with a realistic demo: a building-supplies business in
+// Noida (Uttar Pradesh, India) with two warehouses, a shop and a construction
+// site, plus users, categories, items and a stock history.
 //
 //   npm run seed:demo            refuses if the catalogue already has items
 //   npm run seed:demo -- --reset wipes catalogue, stock and history first
@@ -20,113 +21,123 @@ import { createItem, setArchived, updateItem } from '../services/itemService.js'
 import { recordMovement } from '../services/stockService.js';
 
 const RESET = process.argv.includes('--reset');
+const DEMO_EMAIL = /@demo\.com$/;
 
 const USERS = [
-  { key: 'maya', email: 'manager@demo.com', name: 'Maya Manager', role: ROLES.MANAGER, password: 'Manager123!' },
-  { key: 'sam', email: 'staff@demo.com', name: 'Sam Staff', role: ROLES.STAFF, password: 'Staff123!', at: ['WH-MAIN', 'SHOP-1'] },
-  { key: 'priya', email: 'priya@demo.com', name: 'Priya Shah', role: ROLES.STAFF, password: 'Staff123!', at: ['SHOP-1'] },
-  { key: 'leo', email: 'leo@demo.com', name: 'Leo Fernandes', role: ROLES.STAFF, password: 'Staff123!', at: ['SITE-1', 'WH-EAST'] },
+  { key: 'meera', email: 'manager@demo.com', name: 'Meera Sharma', role: ROLES.MANAGER, password: 'Manager123!' },
+  { key: 'rahul', email: 'staff@demo.com', name: 'Rahul Verma', role: ROLES.STAFF, password: 'Staff123!', at: ['WH-N63', 'SHOP-S18'] },
+  { key: 'priya', email: 'priya@demo.com', name: 'Priya Singh', role: ROLES.STAFF, password: 'Staff123!', at: ['SHOP-S18'] },
+  { key: 'arjun', email: 'arjun@demo.com', name: 'Arjun Yadav', role: ROLES.STAFF, password: 'Staff123!', at: ['SITE-150', 'WH-GN'] },
 ];
 
 const LOCATIONS = [
-  { code: 'WH-MAIN', name: 'Main Warehouse', type: 'warehouse', address: 'Unit 4, Industrial Estate Road' },
-  { code: 'WH-EAST', name: 'East Depot', type: 'warehouse', address: '12 Harbour Lane' },
-  { code: 'SHOP-1', name: 'City Shop', type: 'retail', address: '88 High Street' },
-  { code: 'SITE-1', name: 'Riverside Site', type: 'site', address: 'Riverside housing project, Block C' },
+  { code: 'WH-N63', name: 'Noida Central Warehouse', type: 'warehouse', address: 'B-42, Sector 63, Noida, Uttar Pradesh 201301' },
+  { code: 'WH-GN', name: 'Greater Noida Depot', type: 'warehouse', address: 'Plot 17, Ecotech-III, Greater Noida, Uttar Pradesh 201306' },
+  { code: 'SHOP-S18', name: 'Sector 18 Store', type: 'retail', address: 'Shop 12, Atta Market, Sector 18, Noida, Uttar Pradesh 201301' },
+  { code: 'SITE-150', name: 'Sector 150 Residential Site', type: 'site', address: 'Tower B, Sector 150, Noida, Uttar Pradesh 201310' },
 ];
 
-const CATEGORIES = ['Fasteners', 'Hand Tools', 'Power Tools', 'Paint & Finishes', 'Electrical', 'Plumbing', 'Safety Gear'];
+const CATEGORIES = ['Fasteners', 'Hand Tools', 'Power Tools', 'Paints & Finishes', 'Electrical', 'Plumbing', 'Safety Gear'];
 
 // [sku, name, category, unit, reorderLevel, description]
 const ITEMS = [
-  ['SCR-4X40', 'Wood screws 4 x 40 mm', 'Fasteners', 'box', 10, 'Countersunk, zinc plated, 200 per box'],
-  ['SCR-5X60', 'Wood screws 5 x 60 mm', 'Fasteners', 'box', 8, 'Countersunk, zinc plated, 100 per box'],
-  ['BLT-M10', 'Hex bolts M10 x 50', 'Fasteners', 'pack', 6, 'Grade 8.8, 25 per pack'],
-  ['NL-75', 'Round wire nails 75 mm', 'Fasteners', 'kg', 15, 'Bright steel, sold by weight'],
-  ['ANC-8', 'Wall plugs 8 mm', 'Fasteners', 'pack', 12, 'Nylon, 100 per pack'],
-  ['HAM-16', 'Claw hammer 16 oz', 'Hand Tools', 'each', 4, 'Fibreglass handle'],
-  ['SAW-HK', 'Hacksaw 300 mm', 'Hand Tools', 'each', 3, 'Includes one 24 TPI blade'],
-  ['TAPE-5M', 'Tape measure 5 m', 'Hand Tools', 'each', 5, 'Metric and imperial, magnetic tip'],
-  ['SDR-SET', 'Screwdriver set (6 piece)', 'Hand Tools', 'each', 3, 'Slotted and Phillips'],
-  ['LVL-600', 'Spirit level 600 mm', 'Hand Tools', 'each', 2, 'Three vials, aluminium body'],
-  ['DRL-18V', 'Cordless drill 18 V', 'Power Tools', 'each', 2, 'Two batteries and charger included'],
-  ['GRD-115', 'Angle grinder 115 mm', 'Power Tools', 'each', 2, '750 W'],
-  ['BIT-SET', 'Drill bit set (19 piece)', 'Power Tools', 'each', 4, 'HSS, 1 to 10 mm'],
-  ['PNT-WH5', 'White emulsion paint 5 l', 'Paint & Finishes', 'each', 6, 'Matt finish, interior walls'],
-  ['PRM-1L', 'Wood primer 1 l', 'Paint & Finishes', 'each', 5, 'Quick drying, white'],
-  ['BRS-50', 'Paint brush 50 mm', 'Paint & Finishes', 'each', 10, 'Synthetic bristles'],
-  ['CBL-2.5', 'Twin and earth cable 2.5 mm²', 'Electrical', 'm', 100, 'For ring circuits, sold by the metre'],
-  ['SKT-DBL', 'Double socket, switched', 'Electrical', 'each', 10, 'White, 13 A'],
-  ['BLB-LED9', 'LED bulb 9 W E27', 'Electrical', 'pack', 8, 'Warm white, 4 per pack'],
-  ['PPE-15', 'Copper pipe 15 mm x 3 m', 'Plumbing', 'each', 10, 'Table X'],
-  ['TAP-BSN', 'Basin mixer tap', 'Plumbing', 'each', 2, 'Chrome, ceramic cartridge'],
-  ['PTFE', 'PTFE thread tape', 'Plumbing', 'each', 20, '12 mm x 12 m roll'],
-  ['GLV-L', 'Work gloves (large)', 'Safety Gear', 'pair', 15, 'Nitrile coated'],
-  ['HLM-WH', 'Safety helmet', 'Safety Gear', 'each', 6, 'White, adjustable ratchet'],
-  ['GOG-CL', 'Safety goggles', 'Safety Gear', 'each', 8, 'Clear, anti-fog'],
-  ['DRL-12V', 'Cordless drill 12 V (old model)', 'Power Tools', 'each', 0, 'Replaced by DRL-18V'],
+  ['SCR-8X25', 'Wood screws 8 x 25 mm', 'Fasteners', 'box', 10, 'Countersunk, zinc plated, 200 per box'],
+  ['SCR-10X50', 'Wood screws 10 x 50 mm', 'Fasteners', 'box', 8, 'Countersunk, zinc plated, 100 per box'],
+  ['BLT-M10', 'Hex bolts M10 x 50 mm', 'Fasteners', 'pack', 6, 'Grade 8.8 with nuts, 25 per pack'],
+  ['NL-3IN', 'Wire nails 3 inch (75 mm)', 'Fasteners', 'kg', 15, 'Bright steel, sold loose by weight'],
+  ['ANC-8', 'Nylon wall plugs 8 mm', 'Fasteners', 'pack', 12, '100 per pack, for brick and concrete'],
+  ['HAM-500', 'Claw hammer 500 g', 'Hand Tools', 'each', 4, 'Forged steel head, fibreglass handle'],
+  ['SAW-HK', 'Hacksaw frame 300 mm', 'Hand Tools', 'each', 3, 'Adjustable, includes one blade'],
+  ['TAPE-5M', 'Measuring tape 5 m', 'Hand Tools', 'each', 5, 'Metric and inch, magnetic hook'],
+  ['SDR-SET', 'Screwdriver set (6 piece)', 'Hand Tools', 'each', 3, 'Flat and Phillips, insulated handles'],
+  ['LVL-600', 'Spirit level 600 mm', 'Hand Tools', 'each', 2, 'Aluminium body, three vials'],
+  ['DRL-13', 'Impact drill 13 mm, 650 W', 'Power Tools', 'each', 2, 'Hammer action for brick and concrete'],
+  ['GRD-100', 'Angle grinder 100 mm, 850 W', 'Power Tools', 'each', 2, 'Side handle and guard included'],
+  ['BIT-SET', 'Masonry drill bit set (5 piece)', 'Power Tools', 'each', 4, '6, 8, 10, 12 and 14 mm'],
+  ['PNT-WH20', 'Interior emulsion, white, 20 l', 'Paints & Finishes', 'each', 6, 'Smooth matt finish for interior walls'],
+  ['PRM-4L', 'Wall primer, 4 l', 'Paints & Finishes', 'each', 5, 'Water based, white'],
+  ['PTY-5KG', 'Wall putty, 5 kg', 'Paints & Finishes', 'each', 10, 'White cement based, for smooth walls'],
+  ['BRS-4IN', 'Paint brush 4 inch', 'Paints & Finishes', 'each', 10, 'Synthetic bristles'],
+  ['WIR-1.5', 'FR copper wire 1.5 sq mm, 90 m coil', 'Electrical', 'each', 10, 'Flame retardant PVC insulated, red'],
+  ['MCB-16', 'MCB 16 A, single pole', 'Electrical', 'each', 10, 'C curve, 10 kA'],
+  ['SKT-6A', 'Switch and socket 6 A, modular', 'Electrical', 'each', 20, 'White, ISI marked'],
+  ['BLB-LED9', 'LED bulb 9 W, B22', 'Electrical', 'pack', 8, 'Cool daylight, 4 per pack'],
+  ['CPVC-20', 'CPVC pipe 20 mm (3/4 inch), 3 m', 'Plumbing', 'each', 15, 'SDR 11, for hot and cold water'],
+  ['TAP-BIB', 'Bib cock, brass, chrome finish', 'Plumbing', 'each', 4, '15 mm, quarter turn'],
+  ['PTFE', 'PTFE thread seal tape', 'Plumbing', 'each', 20, '12 mm x 10 m roll'],
+  ['GLV-L', 'Cotton work gloves (large)', 'Safety Gear', 'pair', 15, 'Knitted, PVC dotted grip'],
+  ['HLM-WH', 'Safety helmet, ISI marked', 'Safety Gear', 'each', 6, 'White, ratchet adjustment'],
+  ['SHO-8', 'Safety shoes, size 8', 'Safety Gear', 'pair', 4, 'Steel toe, oil resistant sole'],
+  ['DRL-10', 'Drill machine 10 mm (old model)', 'Power Tools', 'each', 0, 'Replaced by DRL-13'],
 ];
 
-// Receipt into the main warehouse first, then spread stock out. Quantities
-// are chosen so some items end at or below their reorder level.
+// Receipts into the warehouses first, then stock is spread out to the store
+// and the site. Quantities are chosen so some items end at or below their
+// reorder level.
 // [sku, kind, qty, location, toLocation | reason, note, recorder]
 const MOVEMENTS = [
-  ['SCR-4X40', 'receipt', 60, 'WH-MAIN', null, 'PO-1042', 'maya'],
-  ['SCR-4X40', 'transfer', 15, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['SCR-4X40', 'issue', 6, 'SHOP-1', null, 'Counter sales', 'priya'],
-  ['SCR-5X60', 'receipt', 12, 'WH-MAIN', null, 'PO-1042', 'maya'],
-  ['SCR-5X60', 'issue', 7, 'WH-MAIN', null, 'Riverside order', 'sam'],
-  ['BLT-M10', 'receipt', 30, 'WH-EAST', null, 'PO-1051', 'leo'],
-  ['BLT-M10', 'transfer', 10, 'WH-EAST', 'SITE-1', null, 'leo'],
-  ['NL-75', 'receipt', 80, 'WH-MAIN', null, 'PO-1039', 'maya'],
-  ['NL-75', 'transfer', 25, 'WH-MAIN', 'SITE-1', null, 'maya'],
-  ['NL-75', 'issue', 18, 'SITE-1', null, 'Roof battens, Block C', 'leo'],
-  ['ANC-8', 'receipt', 40, 'WH-MAIN', null, 'PO-1039', 'maya'],
-  ['ANC-8', 'transfer', 20, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['HAM-16', 'receipt', 12, 'WH-MAIN', null, 'PO-1044', 'maya'],
-  ['HAM-16', 'transfer', 6, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['HAM-16', 'issue', 3, 'SHOP-1', null, 'Counter sales', 'priya'],
-  ['SAW-HK', 'receipt', 4, 'WH-MAIN', null, 'PO-1044', 'maya'],
-  ['SAW-HK', 'issue', 2, 'WH-MAIN', null, 'Workshop', 'sam'],
-  ['TAPE-5M', 'receipt', 20, 'WH-MAIN', null, 'PO-1044', 'maya'],
-  ['TAPE-5M', 'transfer', 10, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['SDR-SET', 'receipt', 8, 'SHOP-1', null, 'Supplier drop-off', 'priya'],
-  ['LVL-600', 'receipt', 2, 'WH-MAIN', null, 'PO-1044', 'maya'],
-  ['DRL-18V', 'receipt', 6, 'WH-MAIN', null, 'PO-1050', 'maya'],
-  ['DRL-18V', 'transfer', 2, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['DRL-18V', 'transfer', 2, 'WH-MAIN', 'SITE-1', null, 'maya'],
-  ['DRL-18V', 'issue', 1, 'SHOP-1', null, 'Sold', 'priya'],
-  ['GRD-115', 'receipt', 3, 'WH-EAST', null, 'PO-1051', 'leo'],
-  ['GRD-115', 'adjustment', -1, 'WH-EAST', 'Damaged in transit', 'Returned to supplier', 'maya'],
-  ['BIT-SET', 'receipt', 10, 'WH-MAIN', null, 'PO-1050', 'maya'],
-  ['PNT-WH5', 'receipt', 24, 'WH-MAIN', null, 'PO-1047', 'maya'],
-  ['PNT-WH5', 'transfer', 8, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['PNT-WH5', 'transfer', 10, 'WH-MAIN', 'SITE-1', null, 'maya'],
-  ['PNT-WH5', 'issue', 9, 'SITE-1', null, 'Flats 1-4 interiors', 'leo'],
-  ['PRM-1L', 'receipt', 6, 'SHOP-1', null, 'Supplier drop-off', 'priya'],
-  ['PRM-1L', 'issue', 2, 'SHOP-1', null, 'Counter sales', 'priya'],
-  ['BRS-50', 'receipt', 30, 'WH-MAIN', null, 'PO-1047', 'maya'],
-  ['BRS-50', 'transfer', 12, 'WH-MAIN', 'SHOP-1', null, 'sam'],
-  ['CBL-2.5', 'receipt', 500, 'WH-EAST', null, 'PO-1053, two 250 m drums', 'leo'],
-  ['CBL-2.5', 'transfer', 200, 'WH-EAST', 'SITE-1', null, 'leo'],
-  ['CBL-2.5', 'issue', 140, 'SITE-1', null, 'First fix, Block C', 'leo'],
-  ['SKT-DBL', 'receipt', 40, 'WH-EAST', null, 'PO-1053', 'leo'],
-  ['SKT-DBL', 'transfer', 24, 'WH-EAST', 'SITE-1', null, 'leo'],
-  ['SKT-DBL', 'adjustment', 2, 'WH-EAST', 'Recount: found a spare box', null, 'maya'],
-  ['BLB-LED9', 'receipt', 10, 'SHOP-1', null, 'Supplier drop-off', 'priya'],
-  ['BLB-LED9', 'issue', 4, 'SHOP-1', null, 'Counter sales', 'priya'],
-  ['PPE-15', 'receipt', 30, 'WH-EAST', null, 'PO-1055', 'leo'],
-  ['PPE-15', 'transfer', 18, 'WH-EAST', 'SITE-1', null, 'leo'],
-  ['PPE-15', 'issue', 14, 'SITE-1', null, 'Bathrooms, Block C', 'leo'],
-  ['TAP-BSN', 'receipt', 5, 'WH-MAIN', null, 'PO-1055', 'maya'],
-  ['GLV-L', 'receipt', 50, 'WH-MAIN', null, 'PO-1046', 'maya'],
-  ['GLV-L', 'transfer', 20, 'WH-MAIN', 'SITE-1', null, 'maya'],
-  ['GLV-L', 'adjustment', -3, 'SITE-1', 'Worn out, binned', null, 'maya'],
-  ['HLM-WH', 'receipt', 10, 'WH-MAIN', null, 'PO-1046', 'maya'],
-  ['HLM-WH', 'transfer', 6, 'WH-MAIN', 'SITE-1', null, 'maya'],
-  ['GOG-CL', 'receipt', 6, 'WH-MAIN', null, 'PO-1046', 'maya'],
-  ['DRL-12V', 'receipt', 2, 'WH-MAIN', null, 'Old stock', 'maya'],
-  ['DRL-12V', 'issue', 2, 'WH-MAIN', null, 'Cleared out at discount', 'maya'],
+  ['SCR-8X25', 'receipt', 60, 'WH-N63', null, 'PO-2301', 'meera'],
+  ['SCR-8X25', 'transfer', 15, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['SCR-8X25', 'issue', 6, 'SHOP-S18', null, 'Counter sales', 'priya'],
+  ['SCR-10X50', 'receipt', 12, 'WH-N63', null, 'PO-2301', 'meera'],
+  ['SCR-10X50', 'issue', 7, 'WH-N63', null, 'Bulk order, interior contractor', 'rahul'],
+  ['BLT-M10', 'receipt', 30, 'WH-GN', null, 'PO-2310', 'arjun'],
+  ['BLT-M10', 'transfer', 10, 'WH-GN', 'SITE-150', null, 'arjun'],
+  ['NL-3IN', 'receipt', 80, 'WH-N63', null, 'PO-2298', 'meera'],
+  ['NL-3IN', 'transfer', 25, 'WH-N63', 'SITE-150', null, 'meera'],
+  ['NL-3IN', 'issue', 18, 'SITE-150', null, 'Shuttering, Tower B', 'arjun'],
+  ['ANC-8', 'receipt', 40, 'WH-N63', null, 'PO-2298', 'meera'],
+  ['ANC-8', 'transfer', 20, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['HAM-500', 'receipt', 12, 'WH-N63', null, 'PO-2303', 'meera'],
+  ['HAM-500', 'transfer', 6, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['HAM-500', 'issue', 3, 'SHOP-S18', null, 'Counter sales', 'priya'],
+  ['SAW-HK', 'receipt', 4, 'WH-N63', null, 'PO-2303', 'meera'],
+  ['SAW-HK', 'issue', 2, 'WH-N63', null, 'Workshop use', 'rahul'],
+  ['TAPE-5M', 'receipt', 20, 'WH-N63', null, 'PO-2303', 'meera'],
+  ['TAPE-5M', 'transfer', 10, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['SDR-SET', 'receipt', 8, 'SHOP-S18', null, 'Delivered by local dealer, Ghaziabad', 'priya'],
+  ['LVL-600', 'receipt', 2, 'WH-N63', null, 'PO-2303', 'meera'],
+  ['DRL-13', 'receipt', 6, 'WH-N63', null, 'PO-2309', 'meera'],
+  ['DRL-13', 'transfer', 2, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['DRL-13', 'transfer', 2, 'WH-N63', 'SITE-150', null, 'meera'],
+  ['DRL-13', 'issue', 1, 'SHOP-S18', null, 'Sold', 'priya'],
+  ['GRD-100', 'receipt', 3, 'WH-GN', null, 'PO-2310', 'arjun'],
+  ['GRD-100', 'adjustment', -1, 'WH-GN', 'Damaged in transit', 'Returned to supplier', 'meera'],
+  ['BIT-SET', 'receipt', 10, 'WH-N63', null, 'PO-2309', 'meera'],
+  ['PNT-WH20', 'receipt', 24, 'WH-N63', null, 'PO-2306', 'meera'],
+  ['PNT-WH20', 'transfer', 8, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['PNT-WH20', 'transfer', 10, 'WH-N63', 'SITE-150', null, 'meera'],
+  ['PNT-WH20', 'issue', 9, 'SITE-150', null, 'Flats B-101 to B-104', 'arjun'],
+  ['PRM-4L', 'receipt', 6, 'SHOP-S18', null, 'Delivered by local dealer, Ghaziabad', 'priya'],
+  ['PRM-4L', 'issue', 2, 'SHOP-S18', null, 'Counter sales', 'priya'],
+  ['PTY-5KG', 'receipt', 40, 'WH-GN', null, 'PO-2311', 'arjun'],
+  ['PTY-5KG', 'transfer', 30, 'WH-GN', 'SITE-150', null, 'arjun'],
+  ['PTY-5KG', 'issue', 24, 'SITE-150', null, 'Wall finishing, Tower B 1st floor', 'arjun'],
+  ['BRS-4IN', 'receipt', 30, 'WH-N63', null, 'PO-2306', 'meera'],
+  ['BRS-4IN', 'transfer', 12, 'WH-N63', 'SHOP-S18', null, 'rahul'],
+  ['WIR-1.5', 'receipt', 40, 'WH-GN', null, 'PO-2312', 'arjun'],
+  ['WIR-1.5', 'transfer', 20, 'WH-GN', 'SITE-150', null, 'arjun'],
+  ['WIR-1.5', 'issue', 14, 'SITE-150', null, 'Concealed wiring, Tower B', 'arjun'],
+  ['MCB-16', 'receipt', 40, 'WH-GN', null, 'PO-2312', 'arjun'],
+  ['MCB-16', 'transfer', 24, 'WH-GN', 'SITE-150', null, 'arjun'],
+  ['MCB-16', 'adjustment', 2, 'WH-GN', 'Stock count: found an extra box', null, 'meera'],
+  ['SKT-6A', 'receipt', 100, 'WH-GN', null, 'PO-2312', 'arjun'],
+  ['SKT-6A', 'transfer', 60, 'WH-GN', 'SITE-150', null, 'arjun'],
+  ['BLB-LED9', 'receipt', 10, 'SHOP-S18', null, 'Delivered by local dealer, Ghaziabad', 'priya'],
+  ['BLB-LED9', 'issue', 4, 'SHOP-S18', null, 'Counter sales', 'priya'],
+  ['CPVC-20', 'receipt', 60, 'WH-GN', null, 'PO-2314', 'arjun'],
+  ['CPVC-20', 'transfer', 40, 'WH-GN', 'SITE-150', null, 'arjun'],
+  ['CPVC-20', 'issue', 32, 'SITE-150', null, 'Bathroom plumbing, Tower B', 'arjun'],
+  ['TAP-BIB', 'receipt', 12, 'WH-N63', null, 'PO-2314', 'meera'],
+  ['GLV-L', 'receipt', 50, 'WH-N63', null, 'PO-2305', 'meera'],
+  ['GLV-L', 'transfer', 20, 'WH-N63', 'SITE-150', null, 'meera'],
+  ['GLV-L', 'adjustment', -3, 'SITE-150', 'Torn, thrown away', null, 'meera'],
+  ['HLM-WH', 'receipt', 10, 'WH-N63', null, 'PO-2305', 'meera'],
+  ['HLM-WH', 'transfer', 6, 'WH-N63', 'SITE-150', null, 'meera'],
+  ['SHO-8', 'receipt', 4, 'WH-N63', null, 'PO-2305', 'meera'],
+  ['SHO-8', 'transfer', 2, 'WH-N63', 'SITE-150', null, 'meera'],
+  ['DRL-10', 'receipt', 2, 'WH-N63', null, 'Old stock', 'meera'],
+  ['DRL-10', 'issue', 2, 'WH-N63', null, 'Cleared at a discount', 'meera'],
 ];
 
 async function wipe() {
@@ -136,6 +147,12 @@ async function wipe() {
   for (const name of ['stockmovements', 'itemevents', 'items', 'categories', 'locations']) {
     await db.collection(name).deleteMany({});
   }
+  // Demo accounts from an older version of this seed, and assignments that
+  // pointed at the locations just removed. Real (non-demo) users are kept.
+  const keep = USERS.map((u) => u.email);
+  const removed = await User.deleteMany({ email: { $regex: DEMO_EMAIL, $nin: keep } });
+  await User.updateMany({}, { $set: { assignedLocations: [] } });
+  if (removed.deletedCount) console.log(`Removed ${removed.deletedCount} old demo account(s)`);
 }
 
 async function main() {
@@ -177,7 +194,7 @@ async function main() {
   for (const [sku, name, category, unit, reorderLevel, description] of ITEMS) {
     items[sku] = await createItem(
       { sku, name, description, unit, reorderLevel, category: categories[category]._id.toString() },
-      users.maya
+      users.meera
     );
   }
   console.log(`Items: ${ITEMS.length}`);
@@ -192,14 +209,14 @@ async function main() {
   console.log(`Movements: ${MOVEMENTS.length}`);
 
   // A few edits and an archive, so item history has something to show.
-  await updateItem(items['PPE-15']._id, { description: 'Table X, half-hard' }, users.maya);
-  await updateItem(items['LVL-600']._id, { reorderLevel: 3 }, users.maya);
-  await updateItem(items['BIT-SET']._id, { name: 'Drill bit set (19 piece, HSS)', reorderLevel: 5 }, users.maya);
-  await setArchived(items['DRL-12V']._id, true, users.maya);
+  await updateItem(items['CPVC-20']._id, { description: 'SDR 11, for hot and cold water, ISI marked' }, users.meera);
+  await updateItem(items['LVL-600']._id, { reorderLevel: 3 }, users.meera);
+  await updateItem(items['BIT-SET']._id, { name: 'Masonry drill bit set (5 piece, carbide tip)', reorderLevel: 5 }, users.meera);
+  await setArchived(items['DRL-10']._id, true, users.meera);
   console.log('History: 3 edits, 1 archived item');
 
   console.log('\nSign in with:');
-  for (const u of USERS) console.log(`  ${u.role.padEnd(8)} ${u.email.padEnd(18)} ${u.password}`);
+  for (const u of USERS) console.log(`  ${u.role.padEnd(8)} ${u.email.padEnd(18)} ${u.password}  (${u.name})`);
   await disconnectDb();
 }
 

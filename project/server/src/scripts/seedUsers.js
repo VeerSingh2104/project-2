@@ -5,8 +5,8 @@ import { connectDb, disconnectDb } from '../db.js';
 import { User, ROLES } from '../models/User.js';
 
 const DEMO_USERS = [
-  { email: 'manager@demo.com', name: 'Maya Manager', role: ROLES.MANAGER, password: 'Manager123!' },
-  { email: 'staff@demo.com', name: 'Sam Staff', role: ROLES.STAFF, password: 'Staff123!' },
+  { email: 'manager@demo.com', name: 'Meera Sharma', role: ROLES.MANAGER, password: 'Manager123!' },
+  { email: 'staff@demo.com', name: 'Rahul Verma', role: ROLES.STAFF, password: 'Staff123!' },
 ];
 
 async function main() {
