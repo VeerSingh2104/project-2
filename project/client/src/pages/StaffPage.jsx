@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../hooks/useApi'
+import { AnimatePresence } from 'motion/react'
+import { toast } from 'sonner'
+import { MapPinned, Plus, Save, ShieldCheck, UserPlus, UserRound } from 'lucide-react'
 import { Badge, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
 
 // Manager-only: people and which locations each staff member is responsible for.
@@ -10,37 +13,51 @@ export default function StaffPage() {
   const [assigning, setAssigning] = useState(null)
   const users = data?.users || []
 
-  const done = (setter) => () => {
+  const done = (setter, message) => () => {
     setter(null)
+    toast.success(message)
     reload()
   }
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Staff">
-        <Button onClick={() => setCreating(true)}>New user</Button>
+      <PageHeader title="Staff" subtitle="People, roles, and which locations each person works at">
+        <Button icon={UserPlus} onClick={() => setCreating(true)}>
+          New user
+        </Button>
       </PageHeader>
       <ErrorBanner error={error} />
       <Table head={['Name', 'Email', 'Role', 'Assigned locations', '']} empty={!loading && users.length === 0 && 'No users.'}>
         {users.map((u) => (
           <tr key={u.id}>
-            <td className="px-4 py-2">{u.name}</td>
-            <td className="px-4 py-2 text-slate-600">{u.email}</td>
-            <td className="px-4 py-2">
-              <Badge tone={u.role === 'manager' ? 'green' : 'slate'}>{u.role}</Badge>
+            <td>
+              <span className="flex items-center gap-3">
+                <span className="avatar avatar-placeholder">
+                  <span className={`w-8 rounded-full ${u.role === 'manager' ? 'bg-primary text-primary-content' : 'bg-secondary text-secondary-content'}`}>
+                    <UserRound className="size-4" />
+                  </span>
+                </span>
+                <span className="font-medium">{u.name}</span>
+              </span>
             </td>
-            <td className="px-4 py-2">
+            <td className="text-base-content/70">{u.email}</td>
+            <td>
+              <Badge tone={u.role === 'manager' ? 'primary' : 'slate'} icon={u.role === 'manager' ? ShieldCheck : UserRound}>
+                {u.role}
+              </Badge>
+            </td>
+            <td>
               {u.role === 'manager' ? (
-                <span className="text-slate-400">All locations</span>
+                <span className="text-base-content/40">All locations</span>
               ) : u.assignedLocations.length ? (
                 u.assignedLocations.map((l) => l.code).join(', ')
               ) : (
-                <span className="text-amber-700">None, so this person can't record movements</span>
+                <span className="text-warning">None, so this person can't record movements</span>
               )}
             </td>
-            <td className="px-4 py-2 text-right">
+            <td className="text-right">
               {u.role === 'staff' && (
-                <Button variant="secondary" onClick={() => setAssigning(u)}>
+                <Button variant="ghost" icon={MapPinned} onClick={() => setAssigning(u)}>
                   Assign locations
                 </Button>
               )}
@@ -49,8 +66,17 @@ export default function StaffPage() {
         ))}
       </Table>
 
-      {creating && <NewUserModal onClose={() => setCreating(false)} onSaved={done(setCreating)} />}
-      {assigning && <AssignModal user={assigning} onClose={() => setAssigning(null)} onSaved={done(setAssigning)} />}
+      <AnimatePresence>
+        {creating && <NewUserModal key="new" onClose={() => setCreating(false)} onSaved={done(setCreating, 'User created')} />}
+        {assigning && (
+          <AssignModal
+            key="assign"
+            user={assigning}
+            onClose={() => setAssigning(null)}
+            onSaved={done(setAssigning, `Locations updated for ${assigning.name}`)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -82,9 +108,9 @@ function AssignModal({ user, onClose, onSaved }) {
       <ErrorBanner error={error} />
       <div className="max-h-80 space-y-1 overflow-y-auto">
         {(data?.locations || []).map((loc) => (
-          <label key={loc.id} className="flex items-center gap-3 rounded px-2 py-1.5 hover:bg-slate-50">
-            <input type="checkbox" checked={selected.has(loc.id)} onChange={() => toggle(loc.id)} />
-            <span className="font-mono text-xs text-slate-500">{loc.code}</span>
+          <label key={loc.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-base-200">
+            <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={selected.has(loc.id)} onChange={() => toggle(loc.id)} />
+            <span className="font-mono text-xs text-base-content/60">{loc.code}</span>
             {loc.name}
           </label>
         ))}
@@ -93,7 +119,9 @@ function AssignModal({ user, onClose, onSaved }) {
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={save}>Save</Button>
+        <Button icon={Save} onClick={save}>
+          Save
+        </Button>
       </div>
     </Modal>
   )
@@ -138,7 +166,9 @@ function NewUserModal({ onClose, onSaved }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Create</Button>
+          <Button type="submit" icon={Plus}>
+            Create
+          </Button>
         </div>
       </form>
     </Modal>

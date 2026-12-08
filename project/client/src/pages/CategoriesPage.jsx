@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../hooks/useApi'
+import { toast } from 'sonner'
+import { Check, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 import { Button, ErrorBanner, Input, PageHeader, Table } from '../components/ui'
 
 // Manager-only: maintain the short list of categories items can belong to.
@@ -26,27 +28,36 @@ export default function CategoriesPage() {
   async function handleCreate(e) {
     e.preventDefault()
     const ok = await run(() => api('/categories', { method: 'POST', body: { name: newName } }))
-    if (ok) setNewName('')
+    if (ok) {
+      toast.success(`Category "${newName.trim()}" added`)
+      setNewName('')
+    }
   }
 
   async function handleRename(e) {
     e.preventDefault()
     const ok = await run(() => api(`/categories/${editing.id}`, { method: 'PATCH', body: { name: editing.name } }))
-    if (ok) setEditing(null)
+    if (ok) {
+      toast.success('Category renamed')
+      setEditing(null)
+    }
   }
 
   const handleDelete = (c) => {
-    if (confirm(`Delete category "${c.name}"?`)) run(() => api(`/categories/${c.id}`, { method: 'DELETE' }))
+    if (!confirm(`Delete category "${c.name}"?`)) return
+    run(() => api(`/categories/${c.id}`, { method: 'DELETE' })).then((ok) => ok && toast.success(`Category "${c.name}" deleted`))
   }
 
   return (
     <div className="max-w-xl space-y-4">
-      <PageHeader title="Categories" />
+      <PageHeader title="Categories" subtitle="Group items so they are easier to find" />
       <form onSubmit={handleCreate} className="flex items-end gap-2">
         <div className="flex-1">
           <Input placeholder="New category name" value={newName} onChange={(e) => setNewName(e.target.value)} required />
         </div>
-        <Button type="submit">Add</Button>
+        <Button type="submit" size="md" icon={Plus}>
+          Add
+        </Button>
       </form>
 
       <ErrorBanner error={actionError || error} />
@@ -54,26 +65,29 @@ export default function CategoriesPage() {
       <Table head={['Name', '']} empty={!loading && categories.length === 0 && 'No categories yet.'}>
         {categories.map((c) => (
           <tr key={c.id}>
-            <td className="px-4 py-2">
+            <td>
               {editing?.id === c.id ? (
                 <form onSubmit={handleRename} className="flex gap-2">
                   <Input autoFocus value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                  <Button type="submit">Save</Button>
-                  <Button variant="secondary" onClick={() => setEditing(null)}>
+                  <Button type="submit" icon={Check} aria-label="Save" />
+                  <Button variant="ghost" icon={X} aria-label="Cancel" onClick={() => setEditing(null)}>
                     Cancel
                   </Button>
                 </form>
               ) : (
-                c.name
+                <span className="inline-flex items-center gap-2 font-medium">
+                  <Tag className="size-4 text-primary" />
+                  {c.name}
+                </span>
               )}
             </td>
-            <td className="space-x-2 px-4 py-2 text-right whitespace-nowrap">
+            <td className="space-x-2 text-right whitespace-nowrap">
               {editing?.id !== c.id && (
                 <>
-                  <Button variant="secondary" onClick={() => setEditing({ id: c.id, name: c.name })}>
+                  <Button variant="ghost" icon={Pencil} onClick={() => setEditing({ id: c.id, name: c.name })}>
                     Rename
                   </Button>
-                  <Button variant="danger" onClick={() => handleDelete(c)}>
+                  <Button variant="danger" icon={Trash2} onClick={() => handleDelete(c)}>
                     Delete
                   </Button>
                 </>
@@ -82,7 +96,7 @@ export default function CategoriesPage() {
           </tr>
         ))}
       </Table>
-      <p className="text-xs text-slate-500">Categories used by any item (including archived ones) can be renamed but not deleted.</p>
+      <p className="text-xs text-base-content/60">Categories used by any item (including archived ones) can be renamed but not deleted.</p>
     </div>
   )
 }

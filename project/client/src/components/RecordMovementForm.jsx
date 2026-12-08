@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { toast } from 'sonner'
+import { motion } from 'motion/react'
+import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, Check, SlidersHorizontal } from 'lucide-react'
 import { Button, ErrorBanner, Field, Input, Select } from './ui'
 
 const KIND_LABELS = {
@@ -8,6 +11,12 @@ const KIND_LABELS = {
   issue: 'Issue (stock out)',
   transfer: 'Transfer',
   adjustment: 'Adjustment',
+}
+const KIND_ICONS = {
+  receipt: ArrowDownToLine,
+  issue: ArrowUpFromLine,
+  transfer: ArrowRightLeft,
+  adjustment: SlidersHorizontal,
 }
 
 // Records one movement against an item. The choices offered mirror the server
@@ -33,7 +42,7 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
 
   if (actable.length === 0) {
     return (
-      <p className="text-sm text-amber-700">
+      <p className="alert alert-warning alert-soft text-sm">
         You aren&apos;t assigned to any location yet, so you can&apos;t record movements. Ask a manager to assign you.
       </p>
     )
@@ -58,6 +67,7 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
     try {
       await api(`/items/${item.id}/movements`, { method: 'POST', body })
       setForm((prev) => ({ ...prev, quantity: '', reason: '', note: '' }))
+      toast.success(`${KIND_LABELS[form.kind].split(' (')[0]} recorded`)
       onRecorded()
     } catch (err) {
       setError(err)
@@ -69,25 +79,38 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <ErrorBanner error={error} />
-      <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Movement kind">
-        {kinds.map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            aria-checked={form.kind === k}
-            onClick={() => setForm((prev) => ({ ...prev, kind: k }))}
-            className={`rounded border px-3 py-1.5 text-sm ${
-              form.kind === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white hover:bg-slate-100'
-            }`}
-          >
-            {KIND_LABELS[k]}
-          </button>
-        ))}
+      <div className="tabs tabs-box w-fit flex-wrap" role="radiogroup" aria-label="Movement kind">
+        {kinds.map((k) => {
+          const Icon = KIND_ICONS[k]
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={form.kind === k}
+              onClick={() => setForm((prev) => ({ ...prev, kind: k }))}
+              className={`tab relative gap-2 transition-colors ${form.kind === k ? 'text-primary-content' : ''}`}
+            >
+              {form.kind === k && (
+                <motion.span
+                  layoutId="movement-kind-pill"
+                  className="absolute inset-0 rounded-field bg-primary shadow-md shadow-primary/30"
+                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+                />
+              )}
+              <Icon className="relative size-4" />
+              <span className="relative">{KIND_LABELS[k]}</span>
+            </button>
+          )
+        })}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={isTransfer ? 'From' : 'Location'} error={fieldError('location')}>
+        <Field
+          label={isTransfer ? 'From' : 'Location'}
+          error={fieldError('location')}
+          hint={`${onHandAtSource} ${item.unit} on hand here`}
+        >
           <Select required value={form.location} onChange={set('location')}>
             {actable.map((l) => (
               <option key={l.id} value={l.id}>
@@ -95,9 +118,6 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
               </option>
             ))}
           </Select>
-          <span className="mt-1 block text-xs text-slate-500">
-            {onHandAtSource} {item.unit} on hand here
-          </span>
         </Field>
 
         {isTransfer && (
@@ -138,7 +158,7 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
       </Field>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" size="md" icon={Check} loading={saving}>
           {saving ? 'Recording…' : 'Record movement'}
         </Button>
       </div>

@@ -8,7 +8,11 @@ export function RequireAuth({ role }) {
   const location = useLocation()
 
   if (checking) {
-    return <div className="p-8 text-slate-500">Loading…</div>
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <span className="loading loading-spinner loading-lg text-primary" />
+      </div>
+    )
   }
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />

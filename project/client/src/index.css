@@ -1,5 +1,97 @@
 @import "tailwindcss";
+@plugin "daisyui" {
+  themes: stock --default;
+}
+
+/* One custom DaisyUI theme for the whole app: indigo primary, soft neutral
+   surfaces, rounded but not bubbly. Components (btn, input, card, table,
+   badge, alert, modal) all take their colours from here. */
+@plugin "daisyui/theme" {
+  name: "stock";
+  default: true;
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97.5% 0.006 264);
+  --color-base-300: oklch(92.5% 0.01 264);
+  --color-base-content: oklch(27% 0.03 264);
+  --color-primary: oklch(52% 0.22 275);
+  --color-primary-content: oklch(98% 0.01 275);
+  --color-secondary: oklch(62% 0.17 205);
+  --color-secondary-content: oklch(98% 0.01 205);
+  --color-accent: oklch(70% 0.16 160);
+  --color-accent-content: oklch(20% 0.05 160);
+  --color-neutral: oklch(28% 0.04 264);
+  --color-neutral-content: oklch(96% 0.01 264);
+  --color-info: oklch(62% 0.15 240);
+  --color-info-content: oklch(98% 0.01 240);
+  --color-success: oklch(62% 0.16 155);
+  --color-success-content: oklch(98% 0.02 155);
+  --color-warning: oklch(80% 0.16 80);
+  --color-warning-content: oklch(28% 0.06 80);
+  --color-error: oklch(60% 0.21 25);
+  --color-error-content: oklch(98% 0.01 25);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-base-200 text-base-content antialiased;
+  /* Faint dotted grid behind the app for depth. */
+  background-image: radial-gradient(color-mix(in oklch, var(--color-base-content) 7%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Slowly drifting gradient (dashboard banner). */
+@keyframes gradient-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+.animate-gradient {
+  animation: gradient-shift 10s ease-in-out infinite;
+}
+
+/* Thin, themed scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--color-base-content) 20%, transparent) transparent;
+}
+
+/* Honour the OS "reduce motion" setting for CSS animations too
+   (Motion handles its own via MotionConfig). */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Tabular figures so quantities line up in columns. */
+.num {
+  font-variant-numeric: tabular-nums;
+  @apply font-mono;
 }

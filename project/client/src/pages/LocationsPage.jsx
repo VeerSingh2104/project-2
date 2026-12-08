@@ -2,9 +2,20 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
+import { AnimatePresence } from 'motion/react'
+import { toast } from 'sonner'
+import { Check, HardHat, MapPin, Pencil, Plus, Store, Warehouse } from 'lucide-react'
 import { Badge, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
 
 const TYPES = ['warehouse', 'retail', 'site']
+const TYPE_ICONS = { warehouse: Warehouse, retail: Store, site: HardHat }
+const initialsOf = (name) =>
+  name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
 
 export default function LocationsPage() {
   const { isManager } = useAuth()
@@ -17,50 +28,88 @@ export default function LocationsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Locations">{isManager && <Button onClick={() => setEditing({})}>New location</Button>}</PageHeader>
+      <PageHeader title="Locations" subtitle="Warehouses, shops and sites where stock is held">
+        {isManager && (
+          <Button icon={Plus} onClick={() => setEditing({})}>
+            New location
+          </Button>
+        )}
+      </PageHeader>
       <ErrorBanner error={error} />
       <Table head={head} empty={!loading && locations.length === 0 && 'No locations yet.'}>
-        {locations.map((loc) => (
-          <tr key={loc.id}>
-            <td className="px-4 py-2 font-mono text-xs">{loc.code}</td>
-            <td className="px-4 py-2">{loc.name}</td>
-            <td className="px-4 py-2 capitalize">{loc.type}</td>
-            <td className="px-4 py-2 text-slate-600">{loc.address || '—'}</td>
-            <td className="px-4 py-2">
-              {isManager ? (
-                loc.staff.length ? (
-                  loc.staff.map((s) => s.name).join(', ')
-                ) : (
-                  <span className="text-slate-400">None</span>
-                )
-              ) : loc.assignedToMe ? (
-                <Badge tone="green">Assigned</Badge>
-              ) : (
-                <span className="text-slate-400">View only</span>
-              )}
-            </td>
-            {isManager && (
-              <td className="px-4 py-2 text-right">
-                <Button variant="secondary" onClick={() => setEditing(loc)}>
-                  Edit
-                </Button>
+        {locations.map((loc) => {
+          const TypeIcon = TYPE_ICONS[loc.type] || MapPin
+          return (
+            <tr key={loc.id} className="hover:bg-base-200/60">
+              <td>
+                <span className="badge badge-ghost font-mono text-xs">{loc.code}</span>
               </td>
-            )}
-          </tr>
-        ))}
+              <td className="font-medium">{loc.name}</td>
+              <td>
+                <span className="inline-flex items-center gap-2 capitalize">
+                  <span className="grid size-7 place-items-center rounded-lg bg-primary/10 text-primary">
+                    <TypeIcon className="size-4" />
+                  </span>
+                  {loc.type}
+                </span>
+              </td>
+              <td className="text-base-content/70">{loc.address || '—'}</td>
+              <td>
+                {isManager ? (
+                  loc.staff.length ? (
+                    <div className="avatar-group -space-x-2" title={loc.staff.map((s) => s.name).join(', ')}>
+                      {loc.staff.slice(0, 4).map((s) => (
+                        <div key={s.id ?? s.name} className="avatar avatar-placeholder">
+                          <div className="w-7 rounded-full bg-secondary text-secondary-content">
+                            <span className="text-[10px] font-semibold">{initialsOf(s.name)}</span>
+                          </div>
+                        </div>
+                      ))}
+                      {loc.staff.length > 4 && (
+                        <div className="avatar avatar-placeholder">
+                          <div className="w-7 rounded-full bg-neutral text-neutral-content">
+                            <span className="text-[10px]">+{loc.staff.length - 4}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-base-content/40">None</span>
+                  )
+                ) : loc.assignedToMe ? (
+                  <Badge tone="green" icon={Check}>
+                    Assigned
+                  </Badge>
+                ) : (
+                  <span className="text-base-content/40">View only</span>
+                )}
+              </td>
+              {isManager && (
+                <td className="text-right">
+                  <Button variant="ghost" icon={Pencil} onClick={() => setEditing(loc)}>
+                    Edit
+                  </Button>
+                </td>
+              )}
+            </tr>
+          )
+        })}
       </Table>
-      {isManager && <p className="text-xs text-slate-500">Assign staff to locations from the Staff page.</p>}
+      {isManager && <p className="text-xs text-base-content/60">Assign staff to locations from the Staff page.</p>}
 
-      {editing && (
-        <LocationModal
-          location={editing.id ? editing : null}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null)
-            reload()
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {editing && (
+          <LocationModal
+            location={editing.id ? editing : null}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              toast.success(editing.id ? `${editing.code} updated` : 'Location created')
+              setEditing(null)
+              reload()
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -119,7 +168,9 @@ function LocationModal({ location, onClose, onSaved }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit">Save</Button>
+          <Button type="submit" icon={Save}>
+            Save
+          </Button>
         </div>
       </form>
     </Modal>

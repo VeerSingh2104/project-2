@@ -1,113 +1,218 @@
-// Small shared UI primitives, so pages share one look without a component library.
+// Shared UI primitives built on DaisyUI component classes and lucide icons,
+// so every page shares one look and the theme lives in index.css.
+import { useEffect } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useAutoAnimate } from '@formkit/auto-animate/react'
+import { CircleAlert, Inbox, X } from 'lucide-react'
+import { ease } from './motionPresets'
 
 const buttonStyles = {
-  primary: 'bg-blue-600 text-white hover:bg-blue-700',
-  secondary: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
-  danger: 'border border-red-300 bg-white text-red-700 hover:bg-red-50',
+  primary: 'btn-primary',
+  secondary: 'btn-outline border-base-300 bg-base-100 hover:bg-base-200 hover:border-base-300',
+  ghost: 'btn-ghost',
+  danger: 'btn-outline btn-error',
 }
 
-export function Button({ variant = 'primary', className = '', ...props }) {
+export function Button({ variant = 'primary', size = 'sm', icon: Icon, loading, className = '', children, disabled, ...props }) {
   return (
     <button
       type="button"
       {...props}
-      className={`rounded px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${buttonStyles[variant]} ${className}`}
-    />
+      disabled={disabled || loading}
+      className={`btn btn-${size} ${buttonStyles[variant]} ${className}`}
+    >
+      {loading ? <span className="loading loading-spinner loading-xs" /> : Icon && <Icon className="size-4" />}
+      {children}
+    </button>
   )
 }
 
-const inputClass =
-  'mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none'
-
-export function Field({ label, error, children }) {
+export function Field({ label, error, hint, children }) {
   return (
-    <label className="block">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
+    <label className="fieldset w-full py-0">
+      <span className="fieldset-legend pb-1 pt-0 text-sm font-medium">{label}</span>
       {children}
-      {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
+      {error ? <span className="label text-error">{error}</span> : hint && <span className="label">{hint}</span>}
     </label>
   )
 }
 
-export function Input(props) {
-  return <input {...props} className={inputClass} />
+export function Input({ className = '', ...props }) {
+  return <input {...props} className={`input w-full ${className}`} />
 }
 
-export function TextArea(props) {
-  return <textarea rows={3} {...props} className={inputClass} />
+export function TextArea({ className = '', ...props }) {
+  return <textarea rows={3} {...props} className={`textarea w-full ${className}`} />
 }
 
-export function Select({ children, ...props }) {
+export function Select({ children, className = '', ...props }) {
   return (
-    <select {...props} className={inputClass}>
+    <select {...props} className={`select w-full ${className}`}>
       {children}
     </select>
   )
 }
 
 export function ErrorBanner({ error }) {
-  if (!error) return null
   return (
-    <div role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-      {error.message || String(error)}
-    </div>
+    <AnimatePresence initial={false}>
+      {error && (
+        <motion.div
+          role="alert"
+          className="alert alert-error alert-soft overflow-hidden text-sm"
+          initial={{ opacity: 0, height: 0, x: 0 }}
+          // A small shake draws the eye to a new error.
+          animate={{ opacity: 1, height: 'auto', x: [0, -6, 6, -4, 4, 0] }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.35, ease }}
+        >
+          <CircleAlert className="size-5" />
+          <span>{error.message || String(error)}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }
 
-export function PageHeader({ title, children }) {
+export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+    <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-base-content/60">{subtitle}</p>}
+      </div>
       <div className="flex gap-2">{children}</div>
     </div>
   )
 }
 
-export function Modal({ title, onClose, children }) {
+export function Card({ title, icon: Icon, actions, className = '', children }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-16"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <motion.section
+      layout="position"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease }}
+      className={`card border border-base-300 bg-base-100 shadow-sm transition-shadow hover:shadow-md ${className}`}
     >
-      <div role="dialog" aria-label={title} className="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-700">
-            ✕
-          </button>
-        </div>
+      <div className="card-body gap-4 p-5">
+        {(title || actions) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {title && (
+              <h2 className="card-title text-base">
+                {Icon && <Icon className="size-5 text-primary" />}
+                {title}
+              </h2>
+            )}
+            {actions}
+          </div>
+        )}
         {children}
       </div>
+    </motion.section>
+  )
+}
+
+export function Modal({ title, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // Callers render it inside <AnimatePresence> so the exit animation plays.
+  return (
+    <div className="modal modal-open modal-bottom bg-transparent sm:modal-middle" role="dialog" aria-label={title}>
+      <motion.div
+        className="modal-backdrop bg-neutral/40 backdrop-blur-sm"
+        onMouseDown={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      />
+      <motion.div
+        // transition-none: DaisyUI's own CSS transition would fight Motion's frames.
+        className="modal-box relative z-10 max-w-lg transition-none"
+        initial={{ opacity: 0, scale: 0.92, y: 24 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 12 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <motion.button
+            onClick={onClose}
+            aria-label="Close"
+            className="btn btn-circle btn-ghost btn-sm"
+            whileHover={{ rotate: 90 }}
+            transition={{ duration: 0.2 }}
+          >
+            <X className="size-4" />
+          </motion.button>
+        </div>
+        {children}
+      </motion.div>
     </div>
   )
 }
 
-export function Badge({ children, tone = 'slate' }) {
-  const tones = {
-    slate: 'bg-slate-100 text-slate-600',
-    amber: 'bg-amber-100 text-amber-800',
-    red: 'bg-red-100 text-red-700',
-    green: 'bg-green-100 text-green-700',
-  }
-  return <span className={`rounded px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>
+const badgeTones = {
+  slate: 'badge-neutral',
+  amber: 'badge-warning',
+  red: 'badge-error',
+  green: 'badge-success',
+  blue: 'badge-info',
+  primary: 'badge-primary',
+}
+
+export function Badge({ children, tone = 'slate', icon: Icon }) {
+  return (
+    <span className={`badge badge-soft badge-sm font-medium ${badgeTones[tone]}`}>
+      {Icon && <Icon className="size-3" />}
+      {children}
+    </span>
+  )
 }
 
 export function Table({ head, children, empty }) {
+  // AutoAnimate slides rows into their new places when the list is sorted,
+  // filtered or a row is added/removed.
+  const [bodyRef] = useAutoAnimate({ duration: 250 })
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm">
+      <table className="table">
+        <thead className="bg-base-200/60 text-xs uppercase tracking-wide text-base-content/60">
           <tr>
-            {head.map((h) => (
-              <th key={h} className="px-4 py-2 font-medium">
-                {h}
-              </th>
+            {head.map((h, i) => (
+              <th key={`${h}-${i}`}>{h}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">{children}</tbody>
+        <tbody ref={bodyRef}>{children}</tbody>
       </table>
-      {empty && <p className="px-4 py-6 text-center text-sm text-slate-500">{empty}</p>}
+      {empty && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.35, ease }}
+          className="flex flex-col items-center gap-2 px-4 py-10 text-sm text-base-content/50"
+        >
+          <motion.span animate={{ y: [0, -4, 0] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}>
+            <Inbox className="size-8" />
+          </motion.span>
+          {empty}
+        </motion.div>
+      )}
+    </div>
+  )
+}
+
+export function Loading({ label = 'Loading…' }) {
+  return (
+    <div className="flex items-center gap-2 py-6 text-sm text-base-content/60">
+      <span className="loading loading-spinner loading-sm text-primary" />
+      {label}
     </div>
   )
 }

@@ -2,7 +2,10 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
+import { AnimatePresence } from 'motion/react'
+import { toast } from 'sonner'
 import ItemFormModal from '../components/ItemFormModal'
+import { Archive, ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronLeft, ChevronRight, FilterX, Plus, Search, TriangleAlert } from 'lucide-react'
 import { Badge, Button, ErrorBanner, PageHeader, Table } from '../components/ui'
 
 // Every filter lives in the URL, so refresh, back/forward and shared links all
@@ -20,7 +23,7 @@ const DEFAULTS = {
 }
 const SEARCH_DELAY_MS = 300
 
-const filterClass = 'rounded border border-slate-300 bg-white px-2 py-1.5 text-sm'
+const filterClass = 'select select-sm w-auto'
 
 export default function ItemsPage() {
   const { isManager } = useAuth()
@@ -61,17 +64,25 @@ export default function ItemsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Items">{isManager && <Button onClick={() => setCreating(true)}>New item</Button>}</PageHeader>
+      <PageHeader title="Items" subtitle="Every item, with stock summed live from the ledger">
+        {isManager && (
+          <Button icon={Plus} onClick={() => setCreating(true)}>
+            New item
+          </Button>
+        )}
+      </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-        <input
-          type="search"
-          value={searchText}
-          onChange={onSearchChange}
-          placeholder="Search name or SKU"
-          aria-label="Search name or SKU"
-          className={`${filterClass} w-56`}
-        />
+      <div className="flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-100 p-3 shadow-sm">
+        <label className="input input-sm w-60">
+          <Search className="size-4 opacity-50" />
+          <input
+            type="search"
+            value={searchText}
+            onChange={onSearchChange}
+            placeholder="Search name or SKU"
+            aria-label="Search name or SKU"
+          />
+        </label>
         <select aria-label="Category" value={get('category')} onChange={(e) => update({ category: e.target.value })} className={filterClass}>
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -93,32 +104,39 @@ export default function ItemsPage() {
           <option value="true">Archived</option>
           <option value="all">Active and archived</option>
         </select>
-        <label className="flex items-center gap-1.5 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
+            className="toggle toggle-sm toggle-error"
             checked={get('lowStock') === 'true'}
             onChange={(e) => update({ lowStock: String(e.target.checked) })}
           />
           At or below reorder level
         </label>
 
-        <span className="ml-auto flex items-center gap-1 text-sm">
-          <select aria-label="Sort by" value={get('sort')} onChange={(e) => update({ sort: e.target.value })} className={filterClass}>
+        <span className="join ml-auto">
+          <select
+            aria-label="Sort by"
+            value={get('sort')}
+            onChange={(e) => update({ sort: e.target.value })}
+            className={`${filterClass} join-item`}
+          >
             <option value="name">Sort: name</option>
             <option value="onHand">Sort: on hand</option>
             <option value="reorderLevel">Sort: reorder level</option>
           </select>
           <Button
             variant="secondary"
+            className="join-item"
+            icon={get('dir') === 'asc' ? ArrowUpNarrowWide : ArrowDownWideNarrow}
             aria-label={get('dir') === 'asc' ? 'Ascending, click for descending' : 'Descending, click for ascending'}
             onClick={() => update({ dir: get('dir') === 'asc' ? 'desc' : 'asc' })}
-          >
-            {get('dir') === 'asc' ? '↑' : '↓'}
-          </Button>
+          />
         </span>
         {hasFilters && (
           <Button
-            variant="secondary"
+            variant="ghost"
+            icon={FilterX}
             onClick={() => {
               clearTimeout(searchTimer.current)
               setSearchText('')
@@ -137,28 +155,45 @@ export default function ItemsPage() {
           empty={!loading && data && items.length === 0 && 'No items match these filters.'}
         >
           {items.map((item) => (
-            <tr key={item.id} className="hover:bg-slate-50">
-              <td className="px-4 py-2 font-mono text-xs">
-                <Link to={`/items/${item.id}`} className="text-blue-700 hover:underline">
+            <tr
+              key={item.id}
+              className="cursor-pointer hover:bg-base-200/60"
+              onClick={() => navigate(`/items/${item.id}`)}
+            >
+              <td>
+                <Link
+                  to={`/items/${item.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="badge badge-ghost font-mono text-xs hover:badge-primary"
+                >
                   {item.sku}
                 </Link>
               </td>
-              <td className="px-4 py-2">{item.name}</td>
-              <td className="px-4 py-2">{item.category.name}</td>
-              <td className="px-4 py-2 font-mono">
+              <td className="font-medium">{item.name}</td>
+              <td className="text-base-content/70">{item.category.name}</td>
+              <td className="num">
                 {locationFilter ? (
                   <>
-                    {item.locationOnHand} <span className="text-xs text-slate-400">of {item.onHand}</span>
+                    <span className="font-semibold">{item.locationOnHand}</span>{' '}
+                    <span className="text-xs text-base-content/40">of {item.onHand}</span>
                   </>
                 ) : (
-                  item.onHand
+                  <span className={`font-semibold ${item.lowStock ? 'text-error' : ''}`}>{item.onHand}</span>
                 )}{' '}
-                <span className="text-xs text-slate-400">{item.unit}</span>
+                <span className="font-sans text-xs text-base-content/40">{item.unit}</span>
               </td>
-              <td className="px-4 py-2 font-mono">{item.reorderLevel}</td>
-              <td className="space-x-1 px-4 py-2 text-right whitespace-nowrap">
-                {item.lowStock && <Badge tone="red">Low</Badge>}
-                {item.archived && <Badge tone="amber">Archived</Badge>}
+              <td className="num text-base-content/70">{item.reorderLevel}</td>
+              <td className="space-x-1 text-right whitespace-nowrap">
+                {item.lowStock && (
+                  <Badge tone="red" icon={TriangleAlert}>
+                    Low
+                  </Badge>
+                )}
+                {item.archived && (
+                  <Badge tone="amber" icon={Archive}>
+                    Archived
+                  </Badge>
+                )}
               </td>
             </tr>
           ))}
@@ -167,7 +202,17 @@ export default function ItemsPage() {
 
       {data && <Pagination data={data} onPage={(page) => update({ page: String(page) })} />}
 
-      {creating && <ItemFormModal onClose={() => setCreating(false)} onSaved={(item) => navigate(`/items/${item.id}`)} />}
+      <AnimatePresence>
+        {creating && (
+          <ItemFormModal
+            onClose={() => setCreating(false)}
+            onSaved={(item) => {
+              toast.success(`${item.sku} created`)
+              navigate(`/items/${item.id}`)
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -177,19 +222,31 @@ function Pagination({ data, onPage }) {
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1
   const last = Math.min(page * pageSize, total)
   return (
-    <div className="flex items-center justify-between text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/60">
       <span>
         {total === 0 ? 'No matches' : `Showing ${first}–${last} of ${total} item${total === 1 ? '' : 's'}`}
       </span>
-      <span className="flex items-center gap-2">
-        <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          Previous
-        </Button>
-        Page {Math.min(page, totalPages)} of {totalPages}
-        <Button variant="secondary" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
-          Next
-        </Button>
-      </span>
+      <div className="join">
+        <Button
+          variant="secondary"
+          className="join-item"
+          icon={ChevronLeft}
+          aria-label="Previous page"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+        />
+        <span className="join-item btn btn-sm pointer-events-none border-base-300 bg-base-100 font-normal">
+          Page {Math.min(page, totalPages)} of {totalPages}
+        </span>
+        <Button
+          variant="secondary"
+          className="join-item"
+          icon={ChevronRight}
+          aria-label="Next page"
+          disabled={page >= totalPages}
+          onClick={() => onPage(page + 1)}
+        />
+      </div>
     </div>
   )
 }

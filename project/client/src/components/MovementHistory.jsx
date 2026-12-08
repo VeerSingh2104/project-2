@@ -1,6 +1,12 @@
+import { ArrowDownToLine, ArrowRight, ArrowRightLeft, ArrowUpFromLine, SlidersHorizontal } from 'lucide-react'
 import { Badge, Table } from './ui'
 
-const KIND_TONES = { receipt: 'green', issue: 'slate', transfer: 'slate', adjustment: 'amber' }
+const KINDS = {
+  receipt: { tone: 'green', icon: ArrowDownToLine },
+  issue: { tone: 'blue', icon: ArrowUpFromLine },
+  transfer: { tone: 'primary', icon: ArrowRightLeft },
+  adjustment: { tone: 'amber', icon: SlidersHorizontal },
+}
 
 const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const signed = (n) => (n > 0 ? `+${n}` : String(n))
@@ -15,22 +21,34 @@ export default function MovementHistory({ movements }) {
       empty={rows.length === 0 && 'No movements recorded yet.'}
     >
       {rows.map((m) => (
-        <tr key={m.id}>
-          <td className="px-4 py-2 whitespace-nowrap text-slate-600">{fmt.format(new Date(m.createdAt))}</td>
-          <td className="px-4 py-2">
-            <Badge tone={KIND_TONES[m.kind]}>{m.kind}</Badge>
+        <tr key={m.id} className="hover:bg-base-200/60">
+          <td className="whitespace-nowrap text-base-content/60">{fmt.format(new Date(m.createdAt))}</td>
+          <td>
+            <Badge tone={KINDS[m.kind].tone} icon={KINDS[m.kind].icon}>
+              {m.kind}
+            </Badge>
           </td>
-          <td className="px-4 py-2 whitespace-nowrap">
-            {m.location.code}
-            {m.toLocation && <> → {m.toLocation.code}</>}
+          <td className="whitespace-nowrap font-mono text-xs">
+            <span className="inline-flex items-center gap-1">
+              {m.location.code}
+              {m.toLocation && (
+                <>
+                  <ArrowRight className="size-3 text-base-content/40" /> {m.toLocation.code}
+                </>
+              )}
+            </span>
           </td>
-          <td className="px-4 py-2 font-mono">
+          <td
+            className={`num font-semibold ${
+              m.kind === 'transfer' ? 'text-base-content/60' : m.netChange > 0 ? 'text-success' : 'text-error'
+            }`}
+          >
             {m.kind === 'transfer' ? `${m.quantity} moved` : signed(m.netChange)}
           </td>
-          <td className="px-4 py-2 font-mono">{m.totalAfter}</td>
-          <td className="px-4 py-2">{m.recordedBy?.name}</td>
-          <td className="px-4 py-2 text-slate-600">
-            {m.reason && <span className="font-medium text-slate-800">{m.reason}</span>}
+          <td className="num">{m.totalAfter}</td>
+          <td>{m.recordedBy?.name}</td>
+          <td className="text-base-content/70">
+            {m.reason && <span className="font-medium text-base-content">{m.reason}</span>}
             {m.reason && m.note && ' · '}
             {m.note}
           </td>

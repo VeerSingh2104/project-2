@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../hooks/useApi'
+import { Save } from 'lucide-react'
 import { Button, ErrorBanner, Field, Input, Modal, Select, TextArea } from './ui'
 
 // Mirrors the server's list; the server is the one that enforces it.
@@ -82,13 +83,13 @@ export default function ItemFormModal({ item, onClose, onSaved }) {
           </Field>
         </div>
         {categories.length === 0 && (
-          <p className="text-xs text-amber-700">No categories yet. Create one on the Categories page first.</p>
+          <p className="text-xs text-warning">No categories yet. Create one on the Categories page first.</p>
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" icon={Save} loading={saving}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
         </div>

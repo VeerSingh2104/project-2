@@ -1,12 +1,27 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { AnimatePresence } from 'motion/react'
+import { AnimatedNumber, Stagger, StaggerItem } from '../components/motion'
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  ArrowRightLeft,
+  Clock,
+  History,
+  MapPin,
+  Pencil,
+  TriangleAlert,
+  Warehouse,
+} from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
 import ItemFormModal from '../components/ItemFormModal'
 import RecordMovementForm from '../components/RecordMovementForm'
 import MovementHistory from '../components/MovementHistory'
-import { Badge, Button, ErrorBanner, PageHeader } from '../components/ui'
+import { Badge, Button, Card, ErrorBanner, Loading, PageHeader } from '../components/ui'
 
 export default function ItemDetailPage() {
   const { id } = useParams()
@@ -15,7 +30,7 @@ export default function ItemDetailPage() {
   const [editing, setEditing] = useState(false)
   const [actionError, setActionError] = useState(null)
 
-  if (loading && !data) return <p className="text-slate-500">Loading…</p>
+  if (loading && !data) return <Loading />
   if (error) return <ErrorBanner error={error} />
   const { item } = data
 
@@ -27,6 +42,7 @@ export default function ItemDetailPage() {
     setActionError(null)
     try {
       await api(`/items/${item.id}/${action}`, { method: 'POST' })
+      toast.success(action === 'archive' ? `${item.sku} archived` : `${item.sku} restored`)
       reload()
     } catch (err) {
       setActionError(err)
@@ -35,25 +51,36 @@ export default function ItemDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/items" className="text-sm text-blue-700 hover:underline">
-        ← Items
+      <Link to="/items" className="btn btn-ghost btn-sm -ml-2 gap-1 text-base-content/60">
+        <ArrowLeft className="size-4" />
+        Items
       </Link>
       <PageHeader
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             {item.name}
-            {item.archived && <Badge tone="amber">Archived</Badge>}
+            <span className="badge badge-ghost font-mono text-sm">{item.sku}</span>
+            {item.archived && (
+              <Badge tone="amber" icon={Archive}>
+                Archived
+              </Badge>
+            )}
           </span>
         }
+        subtitle={item.description || undefined}
       >
         {isManager && (
           <>
             {!item.archived && (
-              <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>
                 Edit
               </Button>
             )}
-            <Button variant={item.archived ? 'secondary' : 'danger'} onClick={toggleArchive}>
+            <Button
+              variant={item.archived ? 'secondary' : 'danger'}
+              icon={item.archived ? ArchiveRestore : Archive}
+              onClick={toggleArchive}
+            >
               {item.archived ? 'Restore' : 'Archive'}
             </Button>
           </>
@@ -61,32 +88,26 @@ export default function ItemDetailPage() {
       </PageHeader>
       <ErrorBanner error={actionError} />
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-slate-200 bg-white p-5 text-sm sm:grid-cols-4">
-        <Detail label="SKU" value={<span className="font-mono">{item.sku}</span>} />
-        <Detail label="Category" value={item.category.name} />
-        <Detail label="Unit" value={item.unit} />
-        <Detail label="Reorder level" value={item.reorderLevel} />
-        <div className="col-span-full">
-          <Detail label="Description" value={item.description || '—'} />
-        </div>
-      </dl>
-
       <StockSection item={item} />
 
-      <section className="rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-500">
+      <div className="flex items-center gap-3 rounded-box border border-dashed border-base-300 p-5 text-sm text-base-content/50">
+        <Clock className="size-5" />
         The item timeline (field changes and notes) arrives in module 5.
-      </section>
+      </div>
 
-      {editing && (
-        <ItemFormModal
-          item={item}
-          onClose={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false)
-            reload()
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {editing && (
+          <ItemFormModal
+            item={item}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false)
+              toast.success('Item saved')
+              reload()
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -108,52 +129,75 @@ function StockSection({ item }) {
 
   return (
     <>
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-semibold">Stock on hand</h2>
-          <span className="text-sm">
-            Total <span className="font-mono text-lg font-semibold">{total}</span> {item.unit}{' '}
-            {low && <Badge tone="red">At or below reorder level ({item.reorderLevel})</Badge>}
-          </span>
+      <div className="stats stats-vertical w-full border border-base-300 bg-base-100 shadow-sm sm:stats-horizontal">
+        <div className="stat">
+          <div className="stat-figure text-primary">
+            <Warehouse className="size-7" />
+          </div>
+          <div className="stat-title">Total on hand</div>
+          <div className={`stat-value num ${low ? 'text-error' : ''}`}>
+            <AnimatedNumber value={total} />
+          </div>
+          <div className="stat-desc">{item.unit}</div>
         </div>
-        <ErrorBanner error={stock.error} />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {byLocation.map((row) => (
-            <div key={row.location.id} className="rounded border border-slate-200 px-3 py-2">
-              <div className="text-xs text-slate-500">
-                {row.location.code} · {row.location.name}
-              </div>
-              <div className="font-mono text-lg">{row.quantity}</div>
-            </div>
-          ))}
+        <div className="stat">
+          <div className={`stat-figure ${low ? 'text-error' : 'text-base-content/30'}`}>
+            <TriangleAlert className="size-7" />
+          </div>
+          <div className="stat-title">Reorder level</div>
+          <div className="stat-value num">
+            <AnimatedNumber value={item.reorderLevel} />
+          </div>
+          <div className={`stat-desc ${low ? 'font-medium text-error' : ''}`}>
+            {low ? 'At or below: time to reorder' : 'Stock is above this'}
+          </div>
         </div>
-      </section>
+        <div className="stat">
+          <div className="stat-title">Category</div>
+          <div className="stat-value text-2xl">{item.category.name}</div>
+          <div className="stat-desc">Unit: {item.unit}</div>
+        </div>
+      </div>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="mb-3 font-semibold">Record a movement</h2>
+      <Card title="Stock by location" icon={MapPin}>
+        <ErrorBanner error={stock.error} />
+        <Stagger key={byLocation.length} className="grid grid-cols-2 gap-3 sm:grid-cols-4" step={0.05}>
+          {byLocation.map((row) => (
+            <StaggerItem
+              key={row.location.id}
+              whileHover={{ y: -3 }}
+              className={`rounded-box border px-4 py-3 ${row.quantity > 0 ? 'border-primary/20 bg-primary/5' : 'border-base-300 bg-base-200/40'}`}
+            >
+              <div className="flex items-center gap-2 text-xs text-base-content/60">
+                <span className="font-mono font-semibold">{row.location.code}</span>
+                <span className="truncate">{row.location.name}</span>
+              </div>
+              <div className={`num mt-1 text-2xl font-semibold ${row.quantity > 0 ? '' : 'text-base-content/30'}`}>
+                <AnimatedNumber value={row.quantity} />
+              </div>
+            </StaggerItem>
+          ))}
+        </Stagger>
+      </Card>
+
+      <Card title="Record a movement" icon={ArrowRightLeft}>
         {item.archived ? (
-          <p className="text-sm text-slate-500">This item is archived. Restore it to record new movements.</p>
+          <p className="text-sm text-base-content/60">This item is archived. Restore it to record new movements.</p>
         ) : locations.data && stock.data ? (
           <RecordMovementForm item={item} locations={locations.data.locations} stock={byLocation} onRecorded={refresh} />
         ) : (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <Loading />
         )}
-      </section>
+      </Card>
 
-      <section>
-        <h2 className="mb-2 font-semibold">Movement history</h2>
+      <section className="space-y-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <History className="size-5 text-primary" />
+          Movement history
+        </h2>
         <ErrorBanner error={history.error} />
         <MovementHistory movements={history.data?.movements || []} />
       </section>
     </>
-  )
-}
-
-function Detail({ label, value }) {
-  return (
-    <div>
-      <dt className="text-xs uppercase text-slate-500">{label}</dt>
-      <dd className="mt-0.5">{value}</dd>
-    </div>
   )
 }
