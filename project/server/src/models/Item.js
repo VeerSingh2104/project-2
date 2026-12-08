@@ -21,6 +21,20 @@ const itemSchema = new mongoose.Schema(
     // every movement bumps it so concurrent movements on one item conflict and
     // are serialised (see services/stockService.js).
     ledgerSeq: { type: Number, default: 0, select: false },
+    // Goal 10: set when a manager dismisses this item's low-stock alert, and
+    // cleared (re-armed) by any write that leaves the item ABOVE its reorder
+    // level: a movement, or a lower reorder level. So the alert stays hidden
+    // while stock stays low, and comes back after the next rise-then-fall.
+    lowStockDismissal: {
+      type: new mongoose.Schema(
+        {
+          by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+          at: { type: Date, required: true },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
   },
   { timestamps: true }
 );

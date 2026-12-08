@@ -55,7 +55,7 @@ async function movementEvent(change) {
   if (change.operationType !== 'insert' || !m) return null;
 
   const [item, from, to, actor, totals] = await Promise.all([
-    Item.findById(m.item).select('sku name unit reorderLevel').lean(),
+    Item.findById(m.item).select('sku name unit reorderLevel lowStockDismissal').lean(),
     nameOf(Location, m.location, 'code'),
     nameOf(Location, m.toLocation, 'code'),
     nameOf(User, m.recordedBy),
@@ -85,13 +85,13 @@ async function movementEvent(change) {
   const notifications = [{ ...describe, link }];
   const total = totals[0]?.total ?? 0;
   // Only when this movement took stock down, so a top-up that is still low
-  // does not re-alert.
-  if (net < 0 && total <= item.reorderLevel) {
+  // does not re-alert; and not while a manager has dismissed the alert.
+  if (net < 0 && total <= item.reorderLevel && !item.lowStockDismissal) {
     notifications.push({
       level: 'error',
       title: 'Low stock',
       body: `${what} is at ${total} ${item.unit}, reorder level ${item.reorderLevel}`,
-      link,
+      link: '/alerts',
       important: true, // shown even to the person who caused it
     });
   }
@@ -118,11 +118,32 @@ async function itemEventEvent(change) {
   return { itemId: id(item._id), actorId: id(e.actor), notifications: [{ ...describe, link: `/items/${id(item._id)}` }] };
 }
 
-// Items: synchronisation only. Their notifications come from itemevents, which
-// say who did what; movements bump Item.ledgerSeq, which is not news.
-function itemEvent(change) {
-  if (change.operationType === 'update' && updatedKeys(change).every((k) => k === 'ledgerSeq')) return null;
-  return { itemId: id(change.documentKey._id) };
+// Items: mostly synchronisation only. Their notifications come from
+// itemevents, which say who did what; movements bump Item.ledgerSeq, which is
+// not news. The exception is a manager dismissing a low-stock alert, which is
+// stored on the item and has no timeline entry.
+async function itemEvent(change) {
+  const keys = updatedKeys(change);
+  if (change.operationType === 'update' && keys.every((k) => k === 'ledgerSeq')) return null;
+  const base = { itemId: id(change.documentKey._id) };
+
+  const item = change.fullDocument;
+  const dismissal = item?.lowStockDismissal;
+  // Dismissed now (not merely re-armed by a movement, which clears it to null).
+  if (!keys.includes('lowStockDismissal') || !dismissal) return base;
+  const actor = await nameOf(User, dismissal.by);
+  return {
+    ...base,
+    actorId: id(dismissal.by),
+    notifications: [
+      {
+        level: 'info',
+        title: 'Low-stock alert dismissed',
+        body: `${item.name} (${item.sku})${actor ? ` · ${actor}` : ''}`,
+        link: '/alerts',
+      },
+    ],
+  };
 }
 
 async function catalogEvent(change, kind) {
@@ -213,7 +234,7 @@ async function handle(io, change) {
   let extra;
   if (collection === 'stockmovements') extra = await movementEvent(change);
   else if (collection === 'itemevents') extra = await itemEventEvent(change);
-  else if (collection === 'items') extra = itemEvent(change);
+  else if (collection === 'items') extra = await itemEvent(change);
   else if (collection === 'categories') extra = await catalogEvent(change, 'category');
   else if (collection === 'locations') extra = await catalogEvent(change, 'location');
 

@@ -19,6 +19,12 @@ export async function onHandByLocation(itemId, { session } = {}) {
   return new Map(rows.filter((r) => r.qty !== 0).map((r) => [r._id.toString(), r.qty]));
 }
 
+// Total on hand across every location.
+export async function totalOnHand(itemId, options) {
+  const byLocation = await onHandByLocation(itemId, options);
+  return [...byLocation.values()].reduce((a, b) => a + b, 0);
+}
+
 // Who may record what, where. Checked on the server for every movement.
 function assertAllowed(user, { kind, location }) {
   if (kind === MOVEMENT_KINDS.ADJUSTMENT && user.role !== ROLES.MANAGER) {
@@ -37,7 +43,8 @@ function assertAllowed(user, { kind, location }) {
  *     confirms the item exists and isn't archived;
  *  2. sums the ledger for the affected locations;
  *  3. refuses the movement if any location would go below zero;
- *  4. appends the movement.
+ *  4. re-arms a dismissed low-stock alert if stock ends above reorder level;
+ *  5. appends the movement.
  *
  * Why step 1: MongoDB transactions use snapshot isolation, so two concurrent
  * issues could each read "10 on hand", each pass the check, and together take
@@ -80,6 +87,15 @@ export async function recordMovement(itemId, input, user) {
         `Not enough stock: ${s.before} on hand at that location, this would leave ${s.after}`,
         shortfalls
       );
+    }
+
+    // Goal 10 re-arm: once the total is back above the reorder level, a
+    // dismissed alert is cleared, so the next drop shows it again. Same
+    // transaction as the movement, so the two can never disagree.
+    const sum = (values) => values.reduce((a, b) => a + b, 0);
+    const totalAfter = sum([...onHand.values()]) + sum(effects.map((e) => e.delta));
+    if (item.lowStockDismissal && totalAfter > item.reorderLevel) {
+      await Item.updateOne({ _id: itemId }, { $set: { lowStockDismissal: null } }, { session, timestamps: false });
     }
 
     const [movement] = await StockMovement.create(

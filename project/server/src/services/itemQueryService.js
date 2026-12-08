@@ -7,6 +7,21 @@ const { ObjectId } = mongoose.Types;
 // searching "1/2\" (13mm)" must not be parsed as a pattern.
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Adds `stock`: [{ _id: locationId, qty }] per item, summed from the ledger.
+// Shared with the low-stock alerts so both agree on what "on hand" means.
+export const STOCK_LOOKUP = {
+  $lookup: {
+    from: 'stockmovements',
+    let: { itemId: '$_id' },
+    pipeline: [
+      { $match: { $expr: { $eq: ['$item', '$$itemId'] } } },
+      { $unwind: '$effects' },
+      { $group: { _id: '$effects.location', qty: { $sum: '$effects.delta' } } },
+    ],
+    as: 'stock',
+  },
+};
+
 const SORT_FIELDS = {
   name: 'name',
   reorderLevel: 'reorderLevel',
@@ -39,18 +54,7 @@ export async function listItems({ q, category, location, archived, lowStock, sor
     { $match: match },
 
     // 2. Stock per location for each item, summed from the ledger.
-    {
-      $lookup: {
-        from: 'stockmovements',
-        let: { itemId: '$_id' },
-        pipeline: [
-          { $match: { $expr: { $eq: ['$item', '$$itemId'] } } },
-          { $unwind: '$effects' },
-          { $group: { _id: '$effects.location', qty: { $sum: '$effects.delta' } } },
-        ],
-        as: 'stock',
-      },
-    },
+    STOCK_LOOKUP,
     {
       $set: {
         onHand: { $sum: '$stock.qty' },

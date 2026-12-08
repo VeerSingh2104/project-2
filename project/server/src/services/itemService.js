@@ -3,6 +3,7 @@ import { ItemEvent } from '../models/ItemEvent.js';
 import { Category } from '../models/Category.js';
 import { HttpError } from '../utils/HttpError.js';
 import { withTransaction } from '../utils/transaction.js';
+import { totalOnHand } from './stockService.js';
 
 // Every write to an item happens in the same transaction as the timeline event
 // that describes it, so there can never be an item change without its history
@@ -48,6 +49,12 @@ export async function updateItem(itemId, patch, actor) {
 
     // A no-op edit leaves no trace in the timeline.
     if (changes.length === 0) return item;
+
+    // Goal 10 re-arm: a lower reorder level can lift the item out of "low".
+    // Then the dismissed alert has ended, and a later drop is a new alert.
+    if (item.lowStockDismissal && changes.some((c) => c.field === 'reorderLevel')) {
+      if ((await totalOnHand(item._id, { session })) > item.reorderLevel) item.lowStockDismissal = null;
+    }
 
     await item.save({ session });
     await ItemEvent.create([{ item: item._id, type: 'updated', changes, actor: actor._id }], { session });

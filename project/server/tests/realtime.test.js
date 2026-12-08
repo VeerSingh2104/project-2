@@ -123,6 +123,24 @@ describe('events', () => {
     assert.equal(await quiet, true);
   });
 
+  test('a dismissed low-stock alert is announced, then stops popping up while stock stays low', async () => {
+    const tin = (await M.post('/api/items').send({ sku: 'PNT-2', name: 'Primer', unit: 'each', reorderLevel: 5, category: cat.id }))
+      .body.item;
+    await M.post(`/api/items/${tin.id}/movements`).send({ kind: 'receipt', quantity: 3, location: wh.id });
+
+    const announced = next(staff, (e) => e.collection === 'items' && e.notifications.length > 0);
+    assert.equal((await M.post(`/api/alerts/${tin.id}/dismiss`)).status, 200);
+    const e = await announced;
+    assert.equal(e.notifications[0].title, 'Low-stock alert dismissed');
+    assert.match(e.notifications[0].body, /Primer \(PNT-2\) · Manager/);
+    assert.equal(e.actorId, ctx.manager._id.toString());
+
+    const got = next(staff, (ev) => ev.collection === 'stockmovements' && ev.itemId === tin.id);
+    await M.post(`/api/items/${tin.id}/movements`).send({ kind: 'issue', quantity: 1, location: wh.id });
+    const issued = await got;
+    assert.equal(issued.notifications.some((n) => n.title === 'Low stock'), false);
+  });
+
   test('a category rename names the old and new name and the person', async () => {
     const got = next(staff, (e) => e.collection === 'categories' && e.notifications.length > 0);
     await M.patch(`/api/categories/${cat.id}`).send({ name: 'Paints & Finishes' });
