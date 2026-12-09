@@ -6,7 +6,7 @@ import { items, locations as locationsTable, ROLES, UNITS } from '../db/schema.j
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
-import { id as objectId, nonEmptyText } from '../utils/schemas.js';
+import { id, nonEmptyText } from '../utils/schemas.js';
 import { addNote, createItem, findItem, itemTimeline, setArchived, updateItem } from '../services/itemService.js';
 import { movementHistory, onHandByLocation, recordMovement } from '../services/stockService.js';
 import { listItems } from '../services/itemQueryService.js';
@@ -29,7 +29,7 @@ const createBody = z.object({
   description: z.string().trim().max(1000).optional().default(''),
   unit: z.enum(UNITS),
   reorderLevel: z.number().int().min(0),
-  category: objectId,
+  category: id,
 });
 // SKU is immutable, so it's not accepted on update.
 const updateBody = createBody.omit({ sku: true }).partial().strict();
@@ -55,8 +55,8 @@ export function itemToPublic(item) {
 const listQuery = z
   .object({
     q: z.string().trim().max(100).optional(),
-    category: objectId.optional(),
-    location: objectId.optional(),
+    category: id.optional(),
+    location: id.optional(),
     // 'false' = active only (the default day-to-day list), 'true' = archived only, 'all' = both.
     archived: z.enum(['false', 'true', 'all']).default('false'),
     lowStock: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
@@ -120,10 +120,10 @@ const qty = z.number().int('Quantity must be a whole number').max(1_000_000);
 const note = z.string().trim().max(500).optional();
 
 const movementBody = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('receipt'), quantity: qty.positive(), location: objectId, note }).strict(),
-  z.object({ kind: z.literal('issue'), quantity: qty.positive(), location: objectId, note }).strict(),
+  z.object({ kind: z.literal('receipt'), quantity: qty.positive(), location: id, note }).strict(),
+  z.object({ kind: z.literal('issue'), quantity: qty.positive(), location: id, note }).strict(),
   z
-    .object({ kind: z.literal('transfer'), quantity: qty.positive(), location: objectId, toLocation: objectId, note })
+    .object({ kind: z.literal('transfer'), quantity: qty.positive(), location: id, toLocation: id, note })
     .strict()
     .refine((b) => b.location !== b.toLocation, {
       message: 'Source and destination must be different',
@@ -134,7 +134,7 @@ const movementBody = z.discriminatedUnion('kind', [
       kind: z.literal('adjustment'),
       // Signed: +5 found on recount, -3 damaged.
       quantity: qty.refine((n) => n !== 0, 'Adjustment cannot be zero'),
-      location: objectId,
+      location: id,
       reason: z.string({ error: 'An adjustment needs a reason' }).trim().min(1, 'An adjustment needs a reason').max(500),
       note,
     })

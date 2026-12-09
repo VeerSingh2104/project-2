@@ -25,8 +25,9 @@ export const env = {
   // the pool is created, so scripts that never touch the DB don't need it.
   databaseUrl: process.env.DATABASE_URL,
   dbSchema: dbSchema(),
-  dbPoolMax: Number(process.env.DB_POOL_MAX) || 10,
-  mongoUri: required('MONGODB_URI'),
+  // The free tier's session pooler allows ~15 connections in all: leave room for
+  // a second instance during a redeploy, scripts and the dashboard.
+  dbPoolMax: Number(process.env.DB_POOL_MAX) || 5,
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   // Behind a host's proxy (Render, etc.) set TRUST_PROXY=1 so rate limits see the real client IP.

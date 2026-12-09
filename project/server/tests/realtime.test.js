@@ -13,7 +13,7 @@ let ctx, M, url, httpServer, io, feed;
 const sockets = [];
 
 before(async () => {
-  // Reset first: dropping the database would invalidate an open change stream.
+  // Reset first, so the feed only hears changes made by these tests.
   ctx = await resetDb();
   M = api(ctx.managerToken);
   httpServer = createServer(app);
@@ -40,9 +40,14 @@ function open(token) {
   });
 }
 
+// How long to wait for an event. The clock starts before the API requests
+// that cause it, each several round trips to a remote database, so allow
+// for a slow or far-away one. A passing run never waits this long.
+const WAIT_MS = 30_000;
+
 // Resolves with the first event matching `match`, or rejects after `ms`.
-function next(socket, match, ms = 4000) {
-  return new Promise((resolve, reject) => {
+function next(socket, match, ms = WAIT_MS) {
+  const promise = new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.off('change', onChange);
       reject(new Error('timed out waiting for a change event'));
@@ -55,6 +60,10 @@ function next(socket, match, ms = 4000) {
     }
     socket.on('change', onChange);
   });
+  // A timeout before the test reaches its `await` is still reported there,
+  // as that test's failure, not as a stray unhandled rejection.
+  promise.catch(() => {});
+  return promise;
 }
 
 // Resolves true if no matching event arrives within `ms`.
@@ -93,7 +102,7 @@ describe('events', () => {
     await M.post(`/api/items/${item.id}/movements`).send({ kind: 'receipt', quantity: 8, location: wh.id });
     const e = await got;
     assert.equal(e.itemId, item.id);
-    assert.equal(e.actorId, ctx.manager._id.toString());
+    assert.equal(e.actorId, ctx.manager.id);
     assert.equal(e.notifications[0].title, 'Stock received');
     assert.match(e.notifications[0].body, /\+8 each of Emulsion \(PNT-1\) at WH · Manager/);
     assert.equal(e.notifications[0].link, `/items/${item.id}`);
@@ -133,7 +142,7 @@ describe('events', () => {
     const e = await announced;
     assert.equal(e.notifications[0].title, 'Low-stock alert dismissed');
     assert.match(e.notifications[0].body, /Primer \(PNT-2\) · Manager/);
-    assert.equal(e.actorId, ctx.manager._id.toString());
+    assert.equal(e.actorId, ctx.manager.id);
 
     const got = next(staff, (ev) => ev.collection === 'stockmovements' && ev.itemId === tin.id);
     await M.post(`/api/items/${tin.id}/movements`).send({ kind: 'issue', quantity: 1, location: wh.id });
@@ -147,7 +156,7 @@ describe('events', () => {
     const e = await got;
     assert.equal(e.notifications[0].title, 'Category renamed');
     assert.match(e.notifications[0].body, /Paints → Paints & Finishes · Manager/);
-    assert.equal(e.actorId, ctx.manager._id.toString());
+    assert.equal(e.actorId, ctx.manager.id);
   });
 
   test('a new sign-up is announced to managers only, with no account data', async () => {
@@ -163,7 +172,7 @@ describe('events', () => {
 
   test('assigning locations tells that staff member', async () => {
     const got = next(staff, (e) => e.collection === 'me');
-    await M.put(`/api/users/${ctx.staff._id}/locations`).send({ locationIds: [wh.id] });
+    await M.put(`/api/users/${ctx.staff.id}/locations`).send({ locationIds: [wh.id] });
     const e = await got;
     assert.equal(e.notifications[0].title, 'Your locations changed');
     assert.match(e.notifications[0].body, /WH/);

@@ -1,4 +1,3 @@
-import mongoose from 'mongoose';
 import { HttpError } from '../utils/HttpError.js';
 
 export function notFoundHandler(req, _res, next) {
@@ -41,11 +40,6 @@ export function errorHandler(err, _req, res, _next) {
       default:
         break;
     }
-  }
-
-  // MongoDB, while the remaining routes move over to Postgres.
-  if (err instanceof mongoose.Error.CastError) {
-    return res.status(400).json({ error: `Invalid ${err.path}` });
   }
 
   // Body that isn't valid JSON

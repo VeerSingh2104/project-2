@@ -1,7 +1,7 @@
 import { Server } from 'socket.io';
 import { env } from '../config/env.js';
 import { userFromToken } from '../middleware/auth.js';
-import { ROLES } from '../models/User.js';
+import { ROLES } from '../db/schema.js';
 
 export const ROOMS = {
   all: 'all',
@@ -41,7 +41,7 @@ export function attachRealtime(httpServer) {
 
   io.on('connection', (socket) => {
     const user = socket.data.user;
-    const rooms = [ROOMS.all, ROOMS.user(user._id)];
+    const rooms = [ROOMS.all, ROOMS.user(user.id)];
     if (user.role === ROLES.MANAGER) rooms.push(ROOMS.managers);
     socket.join(rooms);
   });

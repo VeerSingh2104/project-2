@@ -10,18 +10,15 @@
 // real ledger entries with history events, and the no-negative-stock rule is
 // enforced exactly as it is for users. Consequence: all entries are timestamped
 // when the seed runs; the ledger is append-only and never backdated.
-import mongoose from 'mongoose';
 import { env } from '../config/env.js';
-import { connectDb, disconnectDb } from '../db.js';
-import { User, ROLES } from '../models/User.js';
-import { Location } from '../models/Location.js';
-import { Category } from '../models/Category.js';
-import { Item } from '../models/Item.js';
+import { db, sql, closeDb } from '../db/client.js';
+import { migrate } from '../db/migrate.js';
+import { categories as categoriesTable, items as itemsTable, locations as locationsTable, userLocations, users as usersTable, ROLES } from '../db/schema.js';
+import { findUserById, hashPassword } from '../db/users.js';
 import { createItem, setArchived, updateItem } from '../services/itemService.js';
 import { recordMovement } from '../services/stockService.js';
 
 const RESET = process.argv.includes('--reset');
-const DEMO_EMAIL = /@demo\.com$/;
 
 const USERS = [
   { key: 'meera', email: 'manager@demo.com', name: 'Meera Sharma', role: ROLES.MANAGER, password: 'Manager123!' },
@@ -140,88 +137,104 @@ const MOVEMENTS = [
   ['DRL-10', 'issue', 2, 'WH-N63', null, 'Cleared at a discount', 'meera'],
 ];
 
+// Wipes catalogue, stock and history; real (non-demo) accounts are kept.
+//
+// The ledger and item history refuse DELETE and TRUNCATE (that is the point),
+// so the reset switches those guards off for the length of one transaction.
+// Only the tables' owner may do that, which the app's own queries never need.
+// If anything fails, the whole reset rolls back, guards included.
 async function wipe() {
-  // The ledger and item history are append-only through Mongoose (that is the
-  // point), so the reset goes through the native driver, deliberately.
-  const db = mongoose.connection.db;
-  for (const name of ['stockmovements', 'itemevents', 'items', 'categories', 'locations']) {
-    await db.collection(name).deleteMany({});
-  }
-  // Demo accounts from an older version of this seed, and assignments that
-  // pointed at the locations just removed. Real (non-demo) users are kept.
   const keep = USERS.map((u) => u.email);
-  const removed = await User.deleteMany({ email: { $regex: DEMO_EMAIL, $nin: keep } });
-  await User.updateMany({}, { $set: { assignedLocations: [] } });
-  if (removed.deletedCount) console.log(`Removed ${removed.deletedCount} old demo account(s)`);
+  await sql.begin(async (tx) => {
+    await tx.unsafe(`SET LOCAL search_path TO "${env.dbSchema}"`);
+    const guards = ['stock_movements', 'item_events'];
+    for (const t of guards) await tx.unsafe(`ALTER TABLE ${t} DISABLE TRIGGER USER`);
+    await tx.unsafe('TRUNCATE stock_movements, item_events, items, categories, locations, user_locations');
+    for (const t of guards) await tx.unsafe(`ALTER TABLE ${t} ENABLE TRIGGER USER`);
+
+    // Demo accounts from an older version of this seed.
+    const old = await tx`SELECT id FROM users WHERE email LIKE '%@demo.com' AND email <> ALL(${keep})`;
+    if (old.length) {
+      const ids = old.map((r) => r.id);
+      await tx`UPDATE users SET updated_by = NULL WHERE updated_by = ANY(${ids})`;
+      await tx`DELETE FROM users WHERE id = ANY(${ids})`;
+      console.log(`Removed ${old.length} old demo account(s)`);
+    }
+  });
 }
 
 async function main() {
-  await connectDb(env.mongoUri);
-  const dbName = mongoose.connection.db.databaseName;
+  await migrate(sql, env.dbSchema);
 
-  const existing = await Item.countDocuments();
+  const existing = await db.$count(itemsTable);
   if (existing > 0 && !RESET) {
-    console.error(`"${dbName}" already has ${existing} items. Re-run with --reset to wipe the catalogue and stock first:`);
+    console.error(`Schema "${env.dbSchema}" already has ${existing} items. Re-run with --reset to wipe the catalogue and stock first:`);
     console.error('  npm run seed:demo -- --reset');
-    await disconnectDb();
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   if (RESET) {
-    console.log(`Resetting catalogue, stock and history in "${dbName}"...`);
+    console.log(`Resetting catalogue, stock and history in schema "${env.dbSchema}"...`);
     await wipe();
   }
 
   const locations = {};
-  for (const loc of LOCATIONS) locations[loc.code] = await Location.create(loc);
+  for (const loc of LOCATIONS) [locations[loc.code]] = await db.insert(locationsTable).values(loc).returning();
   console.log(`Locations: ${LOCATIONS.length}`);
 
   const categories = {};
-  for (const name of CATEGORIES) categories[name] = await Category.create({ name });
+  for (const name of CATEGORIES) [categories[name]] = await db.insert(categoriesTable).values({ name }).returning();
   console.log(`Categories: ${CATEGORIES.length}`);
 
   const users = {};
   for (const { key, password, at = [], ...fields } of USERS) {
-    const passwordHash = await User.hashPassword(password);
-    users[key] = await User.findOneAndUpdate(
-      { email: fields.email },
-      { ...fields, passwordHash, active: true, assignedLocations: at.map((code) => locations[code]._id) },
-      { upsert: true, runValidators: true, returnDocument: 'after' }
-    );
+    const passwordHash = await hashPassword(password);
+    const now = new Date();
+    const [user] = await db
+      .insert(usersTable)
+      .values({ ...fields, passwordHash, active: true })
+      .onConflictDoUpdate({
+        target: usersTable.email,
+        set: { name: fields.name, role: fields.role, passwordHash, active: true, passwordChangedAt: now, updatedAt: now },
+      })
+      .returning({ id: usersTable.id });
+    if (at.length) {
+      await db.insert(userLocations).values(at.map((code) => ({ userId: user.id, locationId: locations[code].id })));
+    }
+    // Read back with assignments, the shape the services expect for the actor.
+    users[key] = await findUserById(user.id);
   }
   console.log(`Users: ${USERS.length}`);
 
   const items = {};
   for (const [sku, name, category, unit, reorderLevel, description] of ITEMS) {
-    items[sku] = await createItem(
-      { sku, name, description, unit, reorderLevel, category: categories[category]._id.toString() },
-      users.meera
-    );
+    items[sku] = await createItem({ sku, name, description, unit, reorderLevel, category: categories[category].id }, users.meera);
   }
   console.log(`Items: ${ITEMS.length}`);
 
   for (const [sku, kind, quantity, from, toOrReason, note, by] of MOVEMENTS) {
-    const input = { kind, quantity, location: locations[from]._id.toString() };
-    if (kind === 'transfer') input.toLocation = locations[toOrReason]._id.toString();
+    const input = { kind, quantity, location: locations[from].id };
+    if (kind === 'transfer') input.toLocation = locations[toOrReason].id;
     if (kind === 'adjustment') input.reason = toOrReason;
     if (note) input.note = note;
-    await recordMovement(items[sku]._id, input, users[by]);
+    await recordMovement(items[sku].id, input, users[by]);
   }
   console.log(`Movements: ${MOVEMENTS.length}`);
 
   // A few edits and an archive, so item history has something to show.
-  await updateItem(items['CPVC-20']._id, { description: 'SDR 11, for hot and cold water, ISI marked' }, users.meera);
-  await updateItem(items['LVL-600']._id, { reorderLevel: 3 }, users.meera);
-  await updateItem(items['BIT-SET']._id, { name: 'Masonry drill bit set (5 piece, carbide tip)', reorderLevel: 5 }, users.meera);
-  await setArchived(items['DRL-10']._id, true, users.meera);
+  await updateItem(items['CPVC-20'].id, { description: 'SDR 11, for hot and cold water, ISI marked' }, users.meera);
+  await updateItem(items['LVL-600'].id, { reorderLevel: 3 }, users.meera);
+  await updateItem(items['BIT-SET'].id, { name: 'Masonry drill bit set (5 piece, carbide tip)', reorderLevel: 5 }, users.meera);
+  await setArchived(items['DRL-10'].id, true, users.meera);
   console.log('History: 3 edits, 1 archived item');
 
   console.log('\nSign in with:');
   for (const u of USERS) console.log(`  ${u.role.padEnd(8)} ${u.email.padEnd(18)} ${u.password}  (${u.name})`);
-  await disconnectDb();
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  await disconnectDb().catch(() => {});
-  process.exit(1);
-});
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);

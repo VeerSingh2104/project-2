@@ -1,18 +1,17 @@
-import mongoose from 'mongoose';
-import { Item } from '../models/Item.js';
-import { Location } from '../models/Location.js';
-import { Category } from '../models/Category.js';
-import { User } from '../models/User.js';
-import { StockMovement } from '../models/StockMovement.js';
+import { asc, eq } from 'drizzle-orm';
+import { env } from '../config/env.js';
+import { db, sql } from '../db/client.js';
+import { itemEvents, items, locations, userLocations, users } from '../db/schema.js';
+import { totalOnHand } from '../db/stock.js';
 import { ROOMS } from './socket.js';
 
 /**
  * Turns database changes into realtime events.
  *
- * A MongoDB change stream (needs a replica set; Atlas and our local rs0 both
- * are) reports every insert, update and delete on the watched collections,
- * whoever made it: the API, the seed script, or someone editing in Compass.
- * Each change becomes one event:
+ * Triggers on every table (migrations/0002_change_notifications.sql) send a
+ * Postgres NOTIFY when a transaction commits, whoever made the change: the
+ * API, the seed script, or someone editing in the Supabase dashboard. This
+ * module LISTENs on that channel and turns each change into one event:
  *
  *   { collection, op, docId, itemId?, actorId?, at, notifications: [...] }
  *
@@ -20,12 +19,21 @@ import { ROOMS } from './socket.js';
  * `notifications` are the human-readable popups. Clients skip popups whose
  * actorId is themselves, since they already saw their own success message.
  *
- * Changes are handled one at a time, in order. If the stream breaks, it is
- * reopened from the last resume token so nothing is missed; if that is no
- * longer possible, every client is told to resync everything.
+ * Changes are handled one at a time, in order. NOTIFY has no replay, so if
+ * the listening connection drops, every client is told to resync everything
+ * once it is back.
  */
 
-const WATCHED = ['stockmovements', 'itemevents', 'items', 'categories', 'locations', 'users'];
+// Table name -> the collection name clients already know (client syncBus).
+const COLLECTIONS = {
+  stock_movements: 'stockmovements',
+  item_events: 'itemevents',
+  items: 'items',
+  categories: 'categories',
+  locations: 'locations',
+  users: 'users',
+  user_locations: 'users',
+};
 
 const FIELD_LABELS = {
   name: 'name',
@@ -35,42 +43,45 @@ const FIELD_LABELS = {
   category: 'category',
 };
 
-const id = (v) => (v ? v.toString() : null);
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
-const updatedKeys = (change) => Object.keys(change.updateDescription?.updatedFields || {}).map((k) => k.split('.')[0]);
 
-async function nameOf(Model, docId, field = 'name') {
-  if (!docId) return null;
-  const doc = await Model.findById(docId).select(field).lean();
-  return doc?.[field] ?? null;
+// Columns whose value differs between the old and new row of an update.
+const changedKeys = ({ old: before, new: after }) =>
+  before && after ? Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k])) : [];
+
+async function nameOf(table, id, column = 'name') {
+  if (!id) return null;
+  const [row] = await db.select({ value: table[column] }).from(table).where(eq(table.id, id));
+  return row?.value ?? null;
 }
 
-// Last known name/actor of categories and locations, because a delete event
-// carries only the id.
-const lastKnown = new Map();
-const remember = (doc) => doc && lastKnown.set(id(doc._id), { name: doc.name, code: doc.code, by: id(doc.updatedBy) });
-
 async function movementEvent(change) {
-  const m = change.fullDocument;
-  if (change.operationType !== 'insert' || !m) return null;
+  const m = change.new;
+  if (change.op !== 'insert' || !m) return null;
 
-  const [item, from, to, actor, totals] = await Promise.all([
-    Item.findById(m.item).select('sku name unit reorderLevel lowStockDismissal').lean(),
-    nameOf(Location, m.location, 'code'),
-    nameOf(Location, m.toLocation, 'code'),
-    nameOf(User, m.recordedBy),
-    StockMovement.aggregate([
-      { $match: { item: m.item } },
-      { $unwind: '$effects' },
-      { $group: { _id: null, total: { $sum: '$effects.delta' } } },
-    ]),
+  const [[item], from, to, actor, total] = await Promise.all([
+    db
+      .select({
+        id: items.id,
+        sku: items.sku,
+        name: items.name,
+        unit: items.unit,
+        reorderLevel: items.reorderLevel,
+        dismissedAt: items.lowStockDismissedAt,
+      })
+      .from(items)
+      .where(eq(items.id, m.item_id)),
+    nameOf(locations, m.location_id, 'code'),
+    nameOf(locations, m.to_location_id, 'code'),
+    nameOf(users, m.recorded_by),
+    totalOnHand(m.item_id),
   ]);
   if (!item) return null;
 
-  const net = m.effects.reduce((sum, e) => sum + e.delta, 0);
+  const net = m.kind === 'issue' ? -m.quantity : m.kind === 'transfer' ? 0 : m.quantity;
   const what = `${item.name} (${item.sku})`;
   const by = actor ? ` · ${actor}` : '';
-  const link = `/items/${id(item._id)}`;
+  const link = `/items/${item.id}`;
   const describe = {
     receipt: { level: 'success', title: 'Stock received', body: `${signed(m.quantity)} ${item.unit} of ${what} at ${from}${by}` },
     issue: { level: 'info', title: 'Stock issued', body: `${signed(-m.quantity)} ${item.unit} of ${what} from ${from}${by}` },
@@ -83,10 +94,9 @@ async function movementEvent(change) {
   }[m.kind];
 
   const notifications = [{ ...describe, link }];
-  const total = totals[0]?.total ?? 0;
   // Only when this movement took stock down, so a top-up that is still low
   // does not re-alert; and not while a manager has dismissed the alert.
-  if (net < 0 && total <= item.reorderLevel && !item.lowStockDismissal) {
+  if (net < 0 && total <= item.reorderLevel && !item.dismissedAt) {
     notifications.push({
       level: 'error',
       title: 'Low stock',
@@ -95,46 +105,49 @@ async function movementEvent(change) {
       important: true, // shown even to the person who caused it
     });
   }
-  return { itemId: id(item._id), actorId: id(m.recordedBy), notifications };
+  return { itemId: item.id, actorId: m.recorded_by, notifications };
 }
 
 async function itemEventEvent(change) {
-  const e = change.fullDocument;
-  if (change.operationType !== 'insert' || !e) return null;
-  const [item, actor] = await Promise.all([Item.findById(e.item).select('sku name').lean(), nameOf(User, e.actor)]);
+  const e = change.new;
+  if (change.op !== 'insert' || !e) return null;
+  // Note text and the list of changes are left out of the NOTIFY payload.
+  const [[full], [item], actor] = await Promise.all([
+    db.select({ note: itemEvents.note, changes: itemEvents.changes }).from(itemEvents).where(eq(itemEvents.id, e.id)),
+    db.select({ id: items.id, sku: items.sku, name: items.name }).from(items).where(eq(items.id, e.item_id)),
+    nameOf(users, e.actor_id),
+  ]);
   if (!item) return null;
 
   const what = `${item.name} (${item.sku})`;
   const by = actor ? ` · ${actor}` : '';
-  const fields = (e.changes || []).map((c) => FIELD_LABELS[c.field] || c.field);
+  const fields = (full?.changes || []).map((c) => FIELD_LABELS[c.field] || c.field);
   const describe = {
     created: { level: 'success', title: 'Item created', body: `${what}${by}` },
     updated: { level: 'info', title: 'Item updated', body: `${what}: changed ${fields.join(', ') || 'details'}${by}` },
     archived: { level: 'warning', title: 'Item archived', body: `${what}${by}` },
     restored: { level: 'success', title: 'Item restored', body: `${what}${by}` },
-    note: { level: 'info', title: 'Note added', body: `${what}: “${(e.note || '').slice(0, 80)}”${by}` },
+    note: { level: 'info', title: 'Note added', body: `${what}: “${(full?.note || '').slice(0, 80)}”${by}` },
   }[e.type];
   if (!describe) return null;
-  return { itemId: id(item._id), actorId: id(e.actor), notifications: [{ ...describe, link: `/items/${id(item._id)}` }] };
+  return { itemId: item.id, actorId: e.actor_id, notifications: [{ ...describe, link: `/items/${item.id}` }] };
 }
 
 // Items: mostly synchronisation only. Their notifications come from
-// itemevents, which say who did what; movements bump Item.ledgerSeq, which is
-// not news. The exception is a manager dismissing a low-stock alert, which is
-// stored on the item and has no timeline entry.
+// item_events, which say who did what. The exception is a manager dismissing
+// a low-stock alert, which is stored on the item and has no timeline entry.
 async function itemEvent(change) {
-  const keys = updatedKeys(change);
-  if (change.operationType === 'update' && keys.every((k) => k === 'ledgerSeq')) return null;
-  const base = { itemId: id(change.documentKey._id) };
+  const keys = changedKeys(change);
+  if (change.op === 'update' && keys.length === 0) return null;
+  const item = change.new ?? change.old;
+  const base = { itemId: item.id };
 
-  const item = change.fullDocument;
-  const dismissal = item?.lowStockDismissal;
   // Dismissed now (not merely re-armed by a movement, which clears it to null).
-  if (!keys.includes('lowStockDismissal') || !dismissal) return base;
-  const actor = await nameOf(User, dismissal.by);
+  if (!keys.includes('low_stock_dismissed_at') || !item.low_stock_dismissed_at) return base;
+  const actor = await nameOf(users, item.low_stock_dismissed_by);
   return {
     ...base,
-    actorId: id(dismissal.by),
+    actorId: item.low_stock_dismissed_by,
     notifications: [
       {
         level: 'info',
@@ -146,30 +159,30 @@ async function itemEvent(change) {
   };
 }
 
+// Categories and locations. Routes stamp updated_by just before a delete, so
+// the old row of a delete still says who did it.
 async function catalogEvent(change, kind) {
-  const doc = change.fullDocument;
-  const docId = id(change.documentKey._id);
-  const before = lastKnown.get(docId);
-  if (doc) remember(doc);
-
-  const actorId = id(doc?.updatedBy) ?? before?.by ?? null;
-  const actor = await nameOf(User, actorId);
+  const doc = change.new;
+  const before = change.old;
+  const row = doc ?? before;
+  const actorId = row.updated_by ?? null;
+  const actor = await nameOf(users, actorId);
   const by = actor ? ` · ${actor}` : '';
-  const label = kind === 'category' ? doc?.name ?? before?.name : `${doc?.code ?? before?.code} · ${doc?.name ?? before?.name}`;
+  const label = kind === 'category' ? row.name : `${row.code} · ${row.name}`;
   const Kind = kind === 'category' ? 'Category' : 'Location';
   const link = kind === 'category' ? '/categories' : '/locations';
 
   let n = null;
-  if (change.operationType === 'insert') n = { level: 'success', title: `${Kind} added`, body: `${label}${by}` };
-  if (change.operationType === 'delete') n = { level: 'warning', title: `${Kind} deleted`, body: `${label ?? 'One'}${by}` };
-  if (change.operationType === 'update' || change.operationType === 'replace') {
-    const keys = updatedKeys(change).filter((k) => !['updatedBy', 'updatedAt'].includes(k));
-    if (keys.length) {
-      const renamed = kind === 'category' && before?.name && doc && before.name !== doc.name;
-      n = renamed
+  if (change.op === 'insert') n = { level: 'success', title: `${Kind} added`, body: `${label}${by}` };
+  if (change.op === 'delete') n = { level: 'warning', title: `${Kind} deleted`, body: `${label}${by}` };
+  if (change.op === 'update') {
+    const keys = changedKeys(change).filter((k) => !['updated_by', 'updated_at'].includes(k));
+    // Only who/when changed (the stamp before a delete): nothing to tell.
+    if (!keys.length) return null;
+    n =
+      kind === 'category' && keys.includes('name')
         ? { level: 'info', title: 'Category renamed', body: `${before.name} → ${doc.name}${by}` }
         : { level: 'info', title: `${Kind} updated`, body: `${label}${by}` };
-    }
   }
   return { actorId, notifications: n ? [{ ...n, link }] : [] };
 }
@@ -177,125 +190,156 @@ async function catalogEvent(change, kind) {
 // Users are never broadcast. Managers hear about new accounts; each person
 // hears about changes to their own account; sessions are dropped when the
 // password, role or active flag changes so they re-authenticate.
+// Looks up what it needs, then returns the function that sends.
 async function handleUser(io, change, base) {
-  const docId = id(change.documentKey._id);
-  const doc = change.fullDocument;
-  const op = change.operationType;
+  const doc = change.new;
+  const userId = (doc ?? change.old).id;
 
-  if (op === 'insert' && doc) {
-    const creator = await nameOf(User, doc.updatedBy);
+  if (change.op === 'insert') {
+    const creator = await nameOf(users, doc.updated_by);
     const n = creator
       ? { level: 'info', title: 'User added', body: `${doc.name} (${doc.role}) · ${creator}` }
       : { level: 'success', title: 'New sign-up', body: `${doc.name} joined as ${doc.role} and needs a location` };
-    io.to(ROOMS.managers).emit('change', { ...base, actorId: id(doc.updatedBy), notifications: [{ ...n, link: '/staff' }] });
-    return;
+    return () =>
+      io.to(ROOMS.managers).emit('change', { ...base, actorId: doc.updated_by, notifications: [{ ...n, link: '/staff' }] });
   }
+  return () => sendUserChange(io, change, base, userId);
+}
 
+function sendUserChange(io, change, base, userId) {
+  const doc = change.new;
   io.to(ROOMS.managers).emit('change', { ...base, notifications: [] });
-  if (op === 'delete') {
-    io.in(ROOMS.user(docId)).disconnectSockets(true);
+  if (change.op === 'delete') {
+    io.in(ROOMS.user(userId)).disconnectSockets(true);
     return;
   }
 
-  const keys = updatedKeys(change);
-  const notifications = [];
-  if (keys.includes('assignedLocations') && doc) {
-    const codes = await Location.find({ _id: { $in: doc.assignedLocations } }).select('code').lean();
-    notifications.push({
-      level: 'info',
-      title: 'Your locations changed',
-      body: codes.length
-        ? `You can now record stock at ${codes.map((c) => c.code).sort().join(', ')}`
-        : 'You are no longer assigned to any location',
-      link: '/locations',
-    });
-  }
-  io.to(ROOMS.user(docId)).emit('change', { ...base, collection: 'me', actorId: id(doc?.updatedBy), notifications });
+  // Only the who/when stamp changed: that is the location assignment route,
+  // and handleAssignment sends this person one worded message for it.
+  const keys = changedKeys(change);
+  if (keys.every((k) => k === 'updated_by' || k === 'updated_at')) return;
+  io.to(ROOMS.user(userId)).emit('change', { ...base, collection: 'me', actorId: doc.updated_by, notifications: [] });
 
   // Give the message a moment to arrive, then make every session for this
   // user reconnect, so the handshake re-checks token and role.
-  if (keys.some((k) => ['passwordChangedAt', 'active', 'role'].includes(k))) {
-    setTimeout(() => io.in(ROOMS.user(docId)).disconnectSockets(true), 300);
+  if (keys.some((k) => ['password_changed_at', 'active', 'role'].includes(k))) {
+    setTimeout(() => io.in(ROOMS.user(userId)).disconnectSockets(true), 300);
   }
 }
 
-async function handle(io, change) {
-  const collection = change.ns.coll;
-  const base = {
-    collection,
-    op: change.operationType,
-    docId: id(change.documentKey?._id),
-    at: change.wallTime ?? new Date(),
-    notifications: [],
-  };
+// Assignments arrive as one row per location added or removed. A burst for
+// the same person (one "replace my locations" request) becomes ONE message,
+// sent once the burst has settled, listing where they can now record stock.
+const pendingAssignments = new Map();
+const ASSIGNMENT_SETTLE_MS = 150;
 
-  if (collection === 'users') return handleUser(io, change, base);
+function handleAssignment(io, change, base) {
+  const userId = (change.new ?? change.old).user_id;
+  io.to(ROOMS.managers).emit('change', { ...base, docId: userId, notifications: [] });
+
+  clearTimeout(pendingAssignments.get(userId));
+  pendingAssignments.set(
+    userId,
+    setTimeout(async () => {
+      pendingAssignments.delete(userId);
+      try {
+        const [rows, [user]] = await Promise.all([
+          db
+            .select({ code: locations.code })
+            .from(userLocations)
+            .innerJoin(locations, eq(locations.id, userLocations.locationId))
+            .where(eq(userLocations.userId, userId))
+            .orderBy(asc(locations.code)),
+          db.select({ updatedBy: users.updatedBy }).from(users).where(eq(users.id, userId)),
+        ]);
+        io.to(ROOMS.user(userId)).emit('change', {
+          ...base,
+          collection: 'me',
+          op: 'update',
+          docId: userId,
+          actorId: user?.updatedBy ?? null,
+          notifications: [
+            {
+              level: 'info',
+              title: 'Your locations changed',
+              body: rows.length
+                ? `You can now record stock at ${rows.map((r) => r.code).join(', ')}`
+                : 'You are no longer assigned to any location',
+              link: '/locations',
+            },
+          ],
+        });
+      } catch (err) {
+        console.error('[realtime] could not announce assignment change:', err);
+      }
+    }, ASSIGNMENT_SETTLE_MS)
+  );
+}
+
+// Does the lookups for one change and returns the function that sends its
+// event (or nothing to send).
+async function prepare(io, change) {
+  const collection = COLLECTIONS[change.table];
+  if (!collection) return null;
+  const row = change.new ?? change.old;
+  const base = { collection, op: change.op, docId: row?.id ?? null, at: change.at, notifications: [] };
+
+  if (change.table === 'users') return handleUser(io, change, base);
+  if (change.table === 'user_locations') return () => handleAssignment(io, change, base);
 
   let extra;
-  if (collection === 'stockmovements') extra = await movementEvent(change);
-  else if (collection === 'itemevents') extra = await itemEventEvent(change);
-  else if (collection === 'items') extra = await itemEvent(change);
-  else if (collection === 'categories') extra = await catalogEvent(change, 'category');
-  else if (collection === 'locations') extra = await catalogEvent(change, 'location');
+  if (change.table === 'stock_movements') extra = await movementEvent(change);
+  else if (change.table === 'item_events') extra = await itemEventEvent(change);
+  else if (change.table === 'items') extra = await itemEvent(change);
+  else if (change.table === 'categories') extra = await catalogEvent(change, 'category');
+  else if (change.table === 'locations') extra = await catalogEvent(change, 'location');
 
-  // Deletes of append-only records only happen in a seed reset: sync, no popup.
-  if (extra === null && change.operationType !== 'delete') return;
-  io.to(ROOMS.all).emit('change', { ...base, ...(extra || {}) });
+  if (extra === null) return null;
+  return () => io.to(ROOMS.all).emit('change', { ...base, ...extra });
 }
 
 export function startChangeFeed(io) {
-  let stream = null;
-  let resumeAfter = null;
-  let stopped = false;
-  let retryMs = 1000;
+  const channel = `${env.dbSchema}_changes`;
   let queue = Promise.resolve();
+  let listening = false;
 
-  const open = () => {
-    if (stopped) return;
-    const pipeline = [{ $match: { 'ns.coll': { $in: WATCHED }, operationType: { $in: ['insert', 'update', 'replace', 'delete'] } } }];
-    stream = mongoose.connection.watch(pipeline, {
-      fullDocument: 'updateLookup',
-      ...(resumeAfter ? { resumeAfter } : {}),
+  const onNotify = (payload) => {
+    let change;
+    try {
+      change = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    // Lookups for every change start at once (each is a round trip to the
+    // database), but events go out one at a time in commit order. One bad
+    // change never stops the feed.
+    const ready = prepare(io, change).catch((err) => {
+      console.error('[realtime] could not handle change:', err);
+      return null;
     });
-
-    stream.on('change', (change) => {
-      resumeAfter = change._id;
-      retryMs = 1000;
-      // One at a time, in order, and one bad change never stops the feed.
-      queue = queue.then(() => handle(io, change)).catch((err) => console.error('[realtime] could not handle change:', err));
-    });
-
-    stream.on('error', (err) => {
-      if (stopped) return;
-      console.error('[realtime] change stream error:', err.message);
-      // The oplog no longer has our resume point: start fresh and tell
-      // clients to refetch everything they show.
-      if (err.code === 286 || /ChangeStreamHistoryLost|resume/i.test(err.message)) {
-        resumeAfter = null;
-        io.to(ROOMS.all).emit('change', { collection: '*', op: 'resync', notifications: [] });
-      }
-      stream?.close().catch(() => {});
-      setTimeout(open, retryMs);
-      retryMs = Math.min(retryMs * 2, 30000);
-    });
+    queue = queue
+      .then(() => ready)
+      .then((send) => send?.())
+      .catch((err) => console.error('[realtime] could not send change:', err));
   };
 
-  // Names for delete events, before the first change arrives.
-  Promise.all([Category.find().lean(), Location.find().lean()])
-    .then(([cats, locs]) => [...cats, ...locs].forEach(remember))
-    .catch(() => {})
-    .finally(open);
+  // Called on the first LISTEN and again each time the driver re-establishes
+  // the listening connection. Anything committed while it was down was missed.
+  const onListen = () => {
+    if (listening) io.to(ROOMS.all).emit('change', { collection: '*', op: 'resync', notifications: [] });
+    listening = true;
+  };
+
+  const subscription = sql.listen(channel, onNotify, onListen);
+  subscription.catch((err) => console.error('[realtime] could not listen for changes:', err.message));
 
   return {
-    // For tests: resolves once the stream is open and listening.
-    ready: () =>
-      new Promise((resolve) => {
-        const check = () => (stream ? resolve() : setTimeout(check, 20));
-        check();
-      }),
+    // For tests: resolves once LISTEN is active.
+    ready: () => subscription.then(() => undefined),
     close: async () => {
-      stopped = true;
-      await stream?.close().catch(() => {});
+      for (const timer of pendingAssignments.values()) clearTimeout(timer);
+      pendingAssignments.clear();
+      await subscription.then((s) => s.unlisten()).catch(() => {});
       await queue;
     },
   };
