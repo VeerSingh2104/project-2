@@ -6,11 +6,11 @@
 
 // Which API paths depend on which collection.
 const DEPENDS = {
-  stockmovements: ['/items', '/alerts'], // on-hand totals, stock by location, history, alerts
+  stockmovements: ['/items', '/alerts', '/dashboard'], // on-hand totals, stock by location, history, alerts
   itemevents: ['/items'],
-  items: ['/items', '/alerts'], // incl. reorder levels, archive, alert dismissals
-  categories: ['/categories', '/items', '/alerts'], // lists show category names
-  locations: ['/locations', '/items'], // stock by location lists locations
+  items: ['/items', '/alerts', '/dashboard'], // incl. reorder levels, archive, alert dismissals
+  categories: ['/categories', '/items', '/alerts', '/dashboard'], // lists show category names
+  locations: ['/locations', '/items', '/dashboard'], // stock by location lists locations
   users: ['/users', '/locations'], // locations show assigned staff
   me: ['/locations', '/items'], // my assignments change what I can do
 }
