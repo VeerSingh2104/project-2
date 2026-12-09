@@ -39,6 +39,8 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 - Stock is never stored. It is always a `SUM(delta)` over the `stock_effects` view.
 - Concurrency: every movement, item edit and alert dismissal locks the item row first (`findItem(id, tx, { lock: true })`).
 - Realtime: triggers `pg_notify` on `<schema>_changes`, and `src/realtime/changeFeed.js` turns that into Socket.IO events. On the client, `src/realtime/syncBus.js` maps each collection to the API paths that refetch. Add a new API path there.
+- Bulk writes (CSV imports, `src/services/importService.js`) run `set_config('app.bulk_import', 'on', true)` so the per-row triggers stay silent (migration 0003), then send one `bulk_import` NOTIFY that the change feed turns into a single event. Any new bulk write should do the same, or it floods the pool with per-row lookups.
+- CSV imports: a file that can't be read at all is a 400; otherwise always 200 with a per-row report (`line` = spreadsheet line), valid rows imported in one transaction, and anything that can change between check and insert is re-checked inside it and becomes a failed row.
 - Calendar logic (dashboard "today", "this week") uses `env.timeZone` (`APP_TIMEZONE`, default Asia/Kolkata) inside SQL, never the server clock: Render runs in UTC.
 - Quantities are never added across units (box, kg, each…) except where the brief demands one number, and then the UI says so.
 - The free tier allows ~15 pooler connections in total. Don't run the seed and the full test suite at the same time.

@@ -5,7 +5,7 @@ import { useApi } from '../hooks/useApi'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
 import ItemFormModal from '../components/ItemFormModal'
-import { Archive, ArrowDownWideNarrow, ArrowUpNarrowWide, FilterX, Plus, Search, TriangleAlert } from 'lucide-react'
+import { Archive, ArrowDownWideNarrow, ArrowUpNarrowWide, FileSpreadsheet, FilterX, Plus, Search, TriangleAlert } from 'lucide-react'
 import { Badge, Button, ErrorBanner, PageHeader, Pagination, Table } from '../components/ui'
 
 // Every filter lives in the URL, so refresh, back/forward and shared links all
@@ -65,6 +65,9 @@ export default function ItemsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Items" subtitle="Every item, with stock summed live from the ledger">
+        <Button variant="secondary" icon={FileSpreadsheet} onClick={() => navigate('/data')}>
+          Import / export
+        </Button>
         {isManager && (
           <Button icon={Plus} onClick={() => setCreating(true)}>
             New item

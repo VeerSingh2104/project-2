@@ -9,6 +9,7 @@ import userRoutes from './routes/users.routes.js';
 import itemRoutes from './routes/items.routes.js';
 import alertRoutes from './routes/alerts.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
+import csvRoutes from './routes/csv.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 
 // Builds the Express app without starting it, so tests can mount it directly.
@@ -28,6 +29,7 @@ export function createApp() {
   app.use('/api/items', itemRoutes);
   app.use('/api/alerts', alertRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api', csvRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

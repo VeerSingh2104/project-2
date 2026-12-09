@@ -15,6 +15,7 @@ import AlertsPage from './pages/AlertsPage'
 import LocationsPage from './pages/LocationsPage'
 import CategoriesPage from './pages/CategoriesPage'
 import StaffPage from './pages/StaffPage'
+import ImportExportPage from './pages/ImportExportPage'
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
                   <Route path="items/:id" element={<ItemDetailPage />} />
                   <Route path="alerts" element={<AlertsPage />} />
                   <Route path="locations" element={<LocationsPage />} />
+                  <Route path="data" element={<ImportExportPage />} />
                   <Route element={<RequireAuth role="manager" />}>
                     <Route path="categories" element={<CategoriesPage />} />
                     <Route path="staff" element={<StaffPage />} />

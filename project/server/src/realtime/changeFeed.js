@@ -276,9 +276,34 @@ function handleAssignment(io, change, base) {
   );
 }
 
+// A CSV import announces itself once, not per row (migration 0003): one
+// refresh of whatever it touched and one popup with the count.
+async function bulkImportEvent(change) {
+  const actor = await nameOf(users, change.actor_id);
+  const by = actor ? ` · ${actor}` : '';
+  const n = change.count;
+  const receipts = change.kind === 'receipts';
+  return {
+    collection: receipts ? 'stockmovements' : 'items',
+    op: 'insert',
+    docId: null,
+    at: change.at,
+    actorId: change.actor_id,
+    notifications: [
+      receipts
+        ? { level: 'success', title: 'Receipts imported', body: `${n} receipt${n === 1 ? '' : 's'} from a CSV file${by}`, link: '/items' }
+        : { level: 'success', title: 'Items imported', body: `${n} new item${n === 1 ? '' : 's'} from a CSV file${by}`, link: '/items' },
+    ],
+  };
+}
+
 // Does the lookups for one change and returns the function that sends its
 // event (or nothing to send).
 async function prepare(io, change) {
+  if (change.table === 'bulk_import') {
+    const event = await bulkImportEvent(change);
+    return () => io.to(ROOMS.all).emit('change', event);
+  }
   const collection = COLLECTIONS[change.table];
   if (!collection) return null;
   const row = change.new ?? change.old;

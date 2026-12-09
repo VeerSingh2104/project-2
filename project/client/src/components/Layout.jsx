@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useOutlet } from 'react-router-dom'
 import { useState } from 'react'
-import { Boxes, ChevronDown, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, TriangleAlert, Users } from 'lucide-react'
+import { Boxes, ChevronDown, FileSpreadsheet, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, TriangleAlert, Users } from 'lucide-react'
 import ChangePasswordModal from './ChangePasswordModal'
 import ConnectionStatus from './ConnectionStatus'
 import NotificationBell from './NotificationBell'
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/items', label: 'Items', icon: Package },
   { to: '/alerts', label: 'Low stock', icon: TriangleAlert, badge: 'alerts' },
   { to: '/locations', label: 'Locations', icon: MapPin },
+  { to: '/data', label: 'Import & export', icon: FileSpreadsheet },
 ]
 const MANAGER_NAV = [
   { to: '/categories', label: 'Categories', icon: Tags },

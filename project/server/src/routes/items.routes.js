@@ -6,7 +6,7 @@ import { items, locations as locationsTable, ROLES, UNITS } from '../db/schema.j
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
-import { id, nonEmptyText } from '../utils/schemas.js';
+import { id, nonEmptyText, quantity, sku } from '../utils/schemas.js';
 import { addNote, createItem, findItem, itemTimeline, setArchived, updateItem } from '../services/itemService.js';
 import { movementHistory, onHandByLocation, recordMovement } from '../services/stockService.js';
 import { listItems } from '../services/itemQueryService.js';
@@ -20,11 +20,7 @@ const router = Router();
 router.use(requireAuth);
 
 const createBody = z.object({
-  sku: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9][A-Z0-9._-]{0,39}$/, 'SKU must be 1-40 letters, digits, dots, dashes or underscores'),
+  sku,
   name: nonEmptyText(120),
   description: z.string().trim().max(1000).optional().default(''),
   unit: z.enum(UNITS),
@@ -114,9 +110,7 @@ router.post('/:id/restore', requireRole(ROLES.MANAGER), async (req, res) => {
 
 // ---- Stock movements (the ledger) ----
 
-// Whole units only: fractional quantities would make the ledger sum
-// subject to floating-point drift. See docs/decisions.md.
-const qty = z.number().int('Quantity must be a whole number').max(1_000_000);
+const qty = quantity;
 const note = z.string().trim().max(500).optional();
 
 const movementBody = z.discriminatedUnion('kind', [

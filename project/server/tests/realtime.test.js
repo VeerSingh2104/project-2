@@ -188,4 +188,23 @@ describe('events', () => {
     // The old token can no longer reconnect.
     await assert.rejects(open(token), /password was changed/);
   });
+
+  test('a CSV import is announced once, with a count, not once per row', async () => {
+    const events = [];
+    const collect = (e) => e.collection === 'stockmovements' && events.push(e);
+    staff.on('change', collect);
+    const got = next(staff, (e) => e.collection === 'stockmovements');
+    const res = await M.post('/api/import/receipts')
+      .set('Content-Type', 'text/csv')
+      .send('sku,location,quantity\nPNT-1,WH,1\nPNT-1,WH,2\nPNT-1,WH,3\n');
+    assert.equal(res.body.imported, 3, JSON.stringify(res.body));
+    const e = await got;
+    assert.equal(e.actorId, ctx.manager.id);
+    assert.equal(e.notifications[0].title, 'Receipts imported');
+    assert.match(e.notifications[0].body, /3 receipts from a CSV file · Manager/);
+    // Give any per-row events time to arrive: there must be none.
+    await new Promise((r) => setTimeout(r, 1500));
+    staff.off('change', collect);
+    assert.equal(events.length, 1, JSON.stringify(events.map((x) => x.notifications[0]?.title)));
+  });
 });

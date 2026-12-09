@@ -46,6 +46,10 @@ export function errorHandler(err, _req, res, _next) {
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Request body is not valid JSON' });
   }
+  // Over the body size limit (1 MB of JSON, 2 MB of CSV)
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'The request is too large' });
+  }
 
   console.error(err);
   return res.status(500).json({ error: 'Something went wrong on the server' });
