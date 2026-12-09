@@ -6,7 +6,7 @@ import { PASSWORD_RULES, passwordStrength } from '../auth/passwordRules'
 const LEVELS = [
   { label: 'Too weak', className: 'bg-error', text: 'text-error' },
   { label: 'Weak', className: 'bg-error', text: 'text-error' },
-  { label: 'Fair', className: 'bg-warning', text: 'text-warning' },
+  { label: 'Fair', className: 'bg-warning', text: 'text-warning-ink' },
   { label: 'Good', className: 'bg-success', text: 'text-success' },
   { label: 'Strong', className: 'bg-success', text: 'text-success' },
 ]

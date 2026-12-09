@@ -4,6 +4,7 @@ import { Boxes, ChevronDown, FileSpreadsheet, KeyRound, LayoutDashboard, LogOut,
 import ChangePasswordModal from './ChangePasswordModal'
 import ConnectionStatus from './ConnectionStatus'
 import NotificationBell from './NotificationBell'
+import ThemeToggle from './ThemeToggle'
 import { AnimatePresence, motion } from 'motion/react'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
@@ -113,6 +114,7 @@ export default function Layout() {
 
           <div className="ml-auto flex items-center gap-1.5">
             <ConnectionStatus />
+            <ThemeToggle />
             <NotificationBell />
           </div>
           <div className="group dropdown dropdown-end ml-1">

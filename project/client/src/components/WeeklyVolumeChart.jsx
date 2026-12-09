@@ -7,8 +7,9 @@ import { ChartColumn, Table2 } from 'lucide-react'
 // names both series with their totals, every bar has a tooltip, and the same
 // numbers are one click away as a table.
 const SERIES = [
-  { key: 'received', count: 'receipts', label: 'Received', noun: 'receipt', color: '#257de0' },
-  { key: 'issued', count: 'issues', label: 'Issued', noun: 'issue', color: '#f47230' },
+  // Colours come from the theme (index.css), stepped for light and dark.
+  { key: 'received', count: 'receipts', label: 'Received', noun: 'receipt', color: 'var(--viz-1)' },
+  { key: 'issued', count: 'issues', label: 'Issued', noun: 'issue', color: 'var(--viz-2)' },
 ]
 
 // Drawn in real pixels at the container's width (not a scaled viewBox), so
@@ -158,7 +159,7 @@ export default function WeeklyVolumeChart({ weeks }) {
                     const v = w[s.key]
                     if (!v) return null
                     const x = k === 0 ? mid - gap / 2 - barW : mid + gap / 2
-                    return <path key={s.key} d={barPath(x, y(v), barW, y(0) - y(v))} fill={s.color} />
+                    return <path key={s.key} d={barPath(x, y(v), barW, y(0) - y(v))} style={{ fill: s.color }} />
                   })}
                   {labelled && (
                     <text

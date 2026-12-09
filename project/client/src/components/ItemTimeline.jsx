@@ -203,7 +203,7 @@ function NoteComposer({ itemId, onAdded }) {
       <div className="flex items-center justify-between gap-2 text-xs text-base-content/50">
         <span>
           Notes are permanent and can't be edited or deleted.{' '}
-          <span className={text.length > NOTE_MAX * 0.9 ? 'text-warning' : ''}>
+          <span className={text.length > NOTE_MAX * 0.9 ? 'text-warning-ink' : ''}>
             {text.length}/{NOTE_MAX}
           </span>
         </span>

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { ease } from '../components/motionPresets'
+import ThemeToggle from '../components/ThemeToggle'
 
 const FEATURES = [
   {
@@ -242,6 +243,7 @@ export default function LandingPage() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <Link to="/dashboard" className="btn btn-primary btn-sm">
                 <LayoutDashboard className="size-4" />
@@ -517,7 +519,7 @@ export default function LandingPage() {
             <Boxes className="size-4" />
             Stock Control
           </span>
-          <span>Inventory &amp; stock control · MERN</span>
+          <span>Inventory &amp; stock control · React, Express, Postgres</span>
         </div>
       </footer>
     </div>

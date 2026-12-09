@@ -150,7 +150,7 @@ function AlertRow({ alert, status, isManager, busy, onDismiss, onReopen }) {
       <td className="text-sm">{item.category?.name ?? '—'}</td>
       <td className="min-w-44">
         <div className="flex items-baseline gap-1.5">
-          <span className={`num font-semibold ${out ? 'text-error' : 'text-warning'}`}>{onHand}</span>
+          <span className={`num font-semibold ${out ? 'text-error' : 'text-warning-ink'}`}>{onHand}</span>
           <span className="text-xs text-base-content/50">
             / {reorderLevel} {item.unit}
           </span>

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes: stock --default;
+  themes: stock --default, stock-dark --prefersdark;
 }
 
 /* One custom DaisyUI theme for the whole app: indigo primary, soft neutral
@@ -38,6 +38,73 @@
   --border: 1px;
   --depth: 1;
   --noise: 0;
+}
+
+/* The same theme stepped for a dark room: surfaces darkest at the page,
+   lighter for cards, and accent colours lifted so they keep their contrast
+   on dark surfaces. Chosen by the theme toggle (src/theme.js), or by the OS
+   when the toggle is on "system". */
+@plugin "daisyui/theme" {
+  name: "stock-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: oklch(25% 0.02 264);
+  --color-base-200: oklch(20.5% 0.018 264);
+  --color-base-300: oklch(33% 0.022 264);
+  --color-base-content: oklch(92% 0.01 264);
+  --color-primary: oklch(60% 0.2 275);
+  --color-primary-content: oklch(98% 0.01 275);
+  --color-secondary: oklch(70% 0.13 205);
+  --color-secondary-content: oklch(18% 0.03 205);
+  --color-accent: oklch(74% 0.15 160);
+  --color-accent-content: oklch(18% 0.04 160);
+  --color-neutral: oklch(17% 0.02 264);
+  --color-neutral-content: oklch(92% 0.01 264);
+  --color-info: oklch(70% 0.13 240);
+  --color-info-content: oklch(18% 0.03 240);
+  --color-success: oklch(70% 0.15 155);
+  --color-success-content: oklch(18% 0.04 155);
+  --color-warning: oklch(80% 0.15 80);
+  --color-warning-content: oklch(24% 0.06 80);
+  --color-error: oklch(68% 0.19 25);
+  --color-error-content: oklch(18% 0.05 25);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+/* Chart series colours (dataviz reference palette, slots 1 and 2), stepped
+   per theme and validated against each card surface: blue/orange, CVD ΔE
+   26.6 on light, 27.5 on dark (#1d222b), every dark step >= 3:1. */
+/* --warning-ink: amber for text. The warning fill (80% lightness) is fine for
+   badges and borders but only ~1.9:1 as text on white, so light mode uses a
+   darker step; on the dark surface the fill itself reads well. */
+:root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --warning-ink: oklch(50% 0.12 70);
+}
+[data-theme="stock-dark"] {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --warning-ink: oklch(80% 0.15 80);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --viz-1: #338ced;
+    --viz-2: #e76624;
+    --warning-ink: oklch(80% 0.15 80);
+  }
+}
+
+@theme inline {
+  --color-warning-ink: var(--warning-ink);
 }
 
 @theme {

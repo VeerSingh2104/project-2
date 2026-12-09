@@ -12,7 +12,10 @@ const UNITS =['each', 'box', 'pack', 'pair', 'kg', 'g', 'l', 'ml', 'm']
 export default function ItemFormModal({ item, onClose, onSaved }) {
   const isEdit = Boolean(item)
   const { data } = useApi('/categories')
-  const categories = data?.categories || []
+  // Until the list arrives, offer the item's own category, so an edit's
+  // required <select> already holds a valid value. Without it, Save clicked
+  // before the list loaded failed the browser's check silently.
+  const categories = data?.categories || (item ? [item.category] : [])
 
   const [form, setForm] = useState({
     sku: item?.sku || '',
@@ -82,8 +85,8 @@ export default function ItemFormModal({ item, onClose, onSaved }) {
             <Input type="number" min="0" step="1" required value={form.reorderLevel} onChange={set('reorderLevel')} />
           </Field>
         </div>
-        {categories.length === 0 && (
-          <p className="text-xs text-warning">No categories yet. Create one on the Categories page first.</p>
+        {data && categories.length === 0 && (
+          <p className="text-xs text-warning-ink">No categories yet. Create one on the Categories page first.</p>
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>

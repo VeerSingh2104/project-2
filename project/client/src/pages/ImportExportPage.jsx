@@ -228,11 +228,22 @@ export default function ImportExportPage() {
           You aren&rsquo;t assigned to a location yet, so every receipt row would be refused. Ask a manager to assign you.
         </div>
       )}
-      <div className="grid gap-5 xl:grid-cols-2">
-        <ImportCard kind="receipts" />
-        {isManager && <ImportCard kind="items" />}
-        <ExportCard />
-      </div>
+      {/* Two independent columns, so a long import report in one card doesn't
+          stretch its neighbour or push the export card down. */}
+      {isManager ? (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <div className="flex flex-col gap-5">
+            <ImportCard kind="receipts" />
+            <ExportCard />
+          </div>
+          <ImportCard kind="items" />
+        </div>
+      ) : (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <ImportCard kind="receipts" />
+          <ExportCard />
+        </div>
+      )}
     </div>
   )
 }

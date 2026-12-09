@@ -33,7 +33,7 @@ export default function StaffPage() {
             <td>
               <span className="flex items-center gap-3">
                 <span className="avatar avatar-placeholder">
-                  <span className={`w-8 rounded-full ${u.role === 'manager' ? 'bg-primary text-primary-content' : 'bg-secondary text-secondary-content'}`}>
+                  <span className={`size-8 rounded-full ${u.role === 'manager' ? 'bg-primary text-primary-content' : 'bg-secondary text-secondary-content'}`}>
                     <UserRound className="size-4" />
                   </span>
                 </span>
@@ -52,7 +52,7 @@ export default function StaffPage() {
               ) : u.assignedLocations.length ? (
                 u.assignedLocations.map((l) => l.code).join(', ')
               ) : (
-                <span className="text-warning">None, so this person can't record movements</span>
+                <span className="text-warning-ink">None, so this person can't record movements</span>
               )}
             </td>
             <td className="text-right">

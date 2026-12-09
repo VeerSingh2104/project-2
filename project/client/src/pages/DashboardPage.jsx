@@ -126,10 +126,10 @@ function StatTile({ label, value, icon: Icon, note, to, tone }) {
     <div className="card-body gap-1 p-5">
       <div className="flex items-center justify-between text-sm text-base-content/70">
         <span>{label}</span>
-        <Icon className={`size-4 ${tone === 'warning' ? 'text-warning' : 'text-primary'}`} />
+        <Icon className={`size-4 ${tone === 'warning' ? 'text-warning-ink' : 'text-primary'}`} />
       </div>
       <AnimatedNumber value={value} className="text-3xl font-bold tabular-nums" />
-      <span className={`text-xs ${tone === 'warning' ? 'text-warning' : 'text-base-content/60'}`}>{note}</span>
+      <span className={`text-xs ${tone === 'warning' ? 'text-warning-ink' : 'text-base-content/60'}`}>{note}</span>
     </div>
   )
   const className = `card h-full border bg-base-100 shadow-sm ${tone === 'warning' ? 'border-warning/40' : 'border-base-300'}`

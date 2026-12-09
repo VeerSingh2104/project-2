@@ -31,7 +31,20 @@ export default function ItemDetailPage() {
   const [actionError, setActionError] = useState(null)
 
   if (loading && !data) return <Loading />
-  if (error) return <ErrorBanner error={error} />
+  if (error) {
+    // A bad or stale link (deleted test data, a typo in the URL) gets a plain
+    // "not found" and a way back, not a raw "Invalid id".
+    const missing = error.status === 404 || error.status === 400
+    return (
+      <div className="space-y-4">
+        <Link to="/items" className="btn btn-ghost btn-sm -ml-2 gap-1 text-base-content/60">
+          <ArrowLeft className="size-4" />
+          Items
+        </Link>
+        <ErrorBanner error={missing ? new Error('This item does not exist. The link may be wrong or out of date.') : error} />
+      </div>
+    )
+  }
   const { item } = data
 
   async function toggleArchive() {

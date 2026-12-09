@@ -61,6 +61,7 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 - The UI hides what a role can't do; the server enforces it. Every rule must hold through the API alone.
 - Comments explain why, not what.
 - The client fetches with `useApi(path)`, which also refetches on realtime sync.
+- Light and dark themes (`stock`, `stock-dark` in `index.css`; `src/theme.js`). Use theme colours, never fixed hex. Amber text uses `text-warning-ink` (`text-warning` is too faint as text on white). Chart colours are `var(--viz-1)` and `var(--viz-2)`.
 
 ## Git
 

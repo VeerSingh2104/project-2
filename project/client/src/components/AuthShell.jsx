@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRightLeft, Boxes, History, ShieldCheck } from 'lucide-react'
 import { Stagger, StaggerItem } from './motion'
+import ThemeToggle from './ThemeToggle'
 
 const FEATURES = [
   { icon: ArrowRightLeft, text: 'Receipts, issues and transfers, recorded atomically' },
@@ -61,6 +62,7 @@ export default function AuthShell({ title, subtitle, children, footer }) {
           <ArrowLeft className="size-4" />
           Home
         </Link>
+        <ThemeToggle className="absolute top-4 right-4" />
         <motion.div
           className="card w-full max-w-md border border-base-300 bg-base-100 shadow-xl"
           initial={{ opacity: 0, y: 30, scale: 0.96 }}

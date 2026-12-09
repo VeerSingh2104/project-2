@@ -16,12 +16,14 @@ import LocationsPage from './pages/LocationsPage'
 import CategoriesPage from './pages/CategoriesPage'
 import StaffPage from './pages/StaffPage'
 import ImportExportPage from './pages/ImportExportPage'
+import { useTheme } from './theme'
 
 export default function App() {
+  const { resolved } = useTheme()
   return (
     <MotionConfig reducedMotion="user">
       <AuthProvider>
-        <Toaster position="top-right" richColors closeButton />
+        <Toaster position="top-right" richColors closeButton theme={resolved} />
         <BrowserRouter>
           <RealtimeProvider>
             <Routes>

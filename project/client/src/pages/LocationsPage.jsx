@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
-import { Check, HardHat, MapPin, Pencil, Plus, Store, Warehouse } from 'lucide-react'
+import { Check, HardHat, MapPin, Pencil, Plus, Save, Store, Warehouse } from 'lucide-react'
 import { Badge, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
 
 const TYPES = ['warehouse', 'retail', 'site']
