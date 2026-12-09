@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLES } from '../models/User.js';
+import { ROLES } from '../db/schema.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { parse } from '../utils/validate.js';
 import { alertCounts, dismissAlert, listAlerts, reopenAlert } from '../services/alertService.js';
@@ -19,25 +19,13 @@ const listQuery = z
   .strict();
 
 function alertToPublic(row) {
-  const dismissal = row.lowStockDismissal;
   return {
-    item: {
-      id: row._id.toString(),
-      sku: row.sku,
-      name: row.name,
-      unit: row.unit,
-      category: row.category ? { id: row.category._id.toString(), name: row.category.name } : null,
-    },
+    item: { id: row.id, sku: row.sku, name: row.name, unit: row.unit, category: row.category },
     onHand: row.onHand,
     reorderLevel: row.reorderLevel,
     // Units needed to get back above the reorder level.
     shortfall: row.reorderLevel - row.onHand + 1,
-    dismissed: dismissal
-      ? {
-          at: dismissal.at,
-          by: row.dismissedBy ? { id: row.dismissedBy._id.toString(), name: row.dismissedBy.name } : null,
-        }
-      : null,
+    dismissed: row.dismissed,
   };
 }
 
@@ -60,8 +48,8 @@ router.get('/count', async (_req, res) => {
 });
 
 const dismissalToPublic = (item) => ({
-  itemId: item._id.toString(),
-  dismissed: item.lowStockDismissal ? { at: item.lowStockDismissal.at, by: { id: item.lowStockDismissal.by.toString() } } : null,
+  itemId: item.id,
+  dismissed: item.lowStockDismissedAt ? { at: item.lowStockDismissedAt, by: { id: item.lowStockDismissedBy } } : null,
 });
 
 router.post('/:itemId/dismiss', requireRole(ROLES.MANAGER), async (req, res) => {

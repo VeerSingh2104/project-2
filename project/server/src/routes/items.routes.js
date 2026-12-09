@@ -1,15 +1,20 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Item, UNITS } from '../models/Item.js';
-import { ROLES } from '../models/User.js';
+import { asc, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { items, locations as locationsTable, ROLES, UNITS } from '../db/schema.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../utils/HttpError.js';
 import { parse } from '../utils/validate.js';
-import { nonEmptyText, objectId } from '../utils/schemas.js';
+import { id as objectId, nonEmptyText } from '../utils/schemas.js';
 import { addNote, createItem, findItem, itemTimeline, setArchived, updateItem } from '../services/itemService.js';
 import { movementHistory, onHandByLocation, recordMovement } from '../services/stockService.js';
-import { Location } from '../models/Location.js';
 import { listItems } from '../services/itemQueryService.js';
+
+async function requireItem(itemId) {
+  const [found] = await db.select({ id: items.id }).from(items).where(eq(items.id, itemId));
+  if (!found) throw HttpError.notFound('Item not found');
+}
 
 const router = Router();
 router.use(requireAuth);
@@ -136,59 +141,37 @@ const movementBody = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
-const locRef = (loc) => (loc ? { id: loc._id.toString(), code: loc.code, name: loc.name } : null);
-
-function movementToPublic(m) {
-  return {
-    id: m._id.toString(),
-    kind: m.kind,
-    quantity: m.quantity,
-    location: locRef(m.location),
-    toLocation: locRef(m.toLocation),
-    netChange: m.netChange,
-    totalAfter: m.totalAfter,
-    reason: m.reason ?? null,
-    note: m.note ?? null,
-    recordedBy: m.recordedBy ? { id: m.recordedBy._id.toString(), name: m.recordedBy.name } : null,
-    createdAt: m.createdAt,
-  };
-}
+const locRef = (loc) => (loc ? { id: loc.id, code: loc.code, name: loc.name } : null);
 
 // On hand per location plus the total. Locations with zero are included so
 // the UI can show every location, and so staff can see where stock can go.
 router.get('/:id/stock', async (req, res) => {
-  const exists = await Item.exists({ _id: req.params.id });
-  if (!exists) throw HttpError.notFound('Item not found');
+  await requireItem(req.params.id);
 
   const [onHand, locations] = await Promise.all([
     onHandByLocation(req.params.id),
-    Location.find().sort({ code: 1 }).lean(),
+    db.select().from(locationsTable).orderBy(asc(locationsTable.code)),
   ]);
   const byLocation = locations.map((loc) => ({
     location: locRef(loc),
-    quantity: onHand.get(loc._id.toString()) || 0,
+    quantity: onHand.get(loc.id) || 0,
   }));
   const total = byLocation.reduce((sum, row) => sum + row.quantity, 0);
   res.json({ total, byLocation });
 });
 
+// movementHistory already returns the public shape.
 router.get('/:id/movements', async (req, res) => {
-  const exists = await Item.exists({ _id: req.params.id });
-  if (!exists) throw HttpError.notFound('Item not found');
-  const movements = await movementHistory(req.params.id);
-  res.json({ movements: movements.map(movementToPublic) });
+  await requireItem(req.params.id);
+  res.json({ movements: await movementHistory(req.params.id) });
 });
 
 // Open to staff and managers; recordMovement enforces kind and location rules.
 router.post('/:id/movements', async (req, res) => {
   const body = parse(movementBody, req.body);
-  const movement = await recordMovement(req.params.id, body, req.user);
-  await movement.populate([
-    { path: 'location', select: 'code name' },
-    { path: 'toLocation', select: 'code name' },
-    { path: 'recordedBy', select: 'name' },
-  ]);
-  res.status(201).json({ movement: movementToPublic(movement) });
+  const { id: movementId } = await recordMovement(req.params.id, body, req.user);
+  const [movement] = await movementHistory(req.params.id, { movementId });
+  res.status(201).json({ movement });
 });
 
 // ---- Timeline and notes (goal 9) ----

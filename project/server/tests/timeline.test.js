@@ -2,8 +2,9 @@
 // who) and notes, in one ordered stream, that nobody can edit or delete.
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, resetDb, closeDb } from './helpers.js';
-import { ItemEvent } from '../src/models/ItemEvent.js';
+import { api, resetDb, closeDb, sql, MISSING_ID } from './helpers.js';
+
+const events = `"${process.env.DB_SCHEMA}".item_events`;
 
 let ctx, M, S, item, tools, paint;
 
@@ -66,7 +67,7 @@ describe('reading the timeline', () => {
 
   test('every role can read it; unknown items are 404', async () => {
     assert.equal((await timeline(M)).length, (await timeline(S)).length);
-    assert.equal((await S.get('/api/items/64b000000000000000000000/timeline')).status, 404);
+    assert.equal((await S.get(`/api/items/${MISSING_ID}/timeline`)).status, 404);
   });
 });
 
@@ -91,8 +92,8 @@ describe('adding notes', () => {
     assert.equal((await post({})).status, 400);
     assert.equal((await post({ text: '   ' })).status, 400);
     assert.equal((await post({ text: 'x'.repeat(1001) })).status, 400);
-    assert.equal((await post({ text: 'ok', actor: ctx.manager._id.toString() })).status, 400);
-    assert.equal((await post({ text: 'ok' }, '64b000000000000000000000')).status, 404);
+    assert.equal((await post({ text: 'ok', actor: ctx.manager.id })).status, 400);
+    assert.equal((await post({ text: 'ok' }, MISSING_ID)).status, 404);
   });
 });
 
@@ -107,14 +108,12 @@ describe('nobody can rewrite it, managers included', () => {
     assert.equal((await M.delete(`/api/items/${item.id}/timeline`)).status, 404);
   });
 
-  test('the data layer refuses edits and deletes even if code tried', async () => {
-    const note = await ItemEvent.findOne({ item: item.id, type: 'note' });
-    await assert.rejects(ItemEvent.updateOne({ _id: note._id }, { note: 'rewritten' }), /append-only/);
-    note.note = 'rewritten';
-    await assert.rejects(note.save(), /append-only/);
-    await assert.rejects(note.deleteOne(), /append-only/);
-    await assert.rejects(ItemEvent.deleteMany({ item: item.id }), /append-only/);
-    const fresh = await ItemEvent.findById(note._id).lean();
+  test('the database refuses edits and deletes even if code tried', async () => {
+    const [note] = await sql.unsafe(`SELECT id FROM ${events} WHERE item_id = $1 AND type = 'note' ORDER BY seq LIMIT 1`, [item.id]);
+    await assert.rejects(sql.unsafe(`UPDATE ${events} SET note = 'rewritten' WHERE id = $1`, [note.id]), /append-only/);
+    await assert.rejects(sql.unsafe(`DELETE FROM ${events} WHERE id = $1`, [note.id]), /append-only/);
+    await assert.rejects(sql.unsafe(`DELETE FROM ${events} WHERE item_id = $1`, [item.id]), /append-only/);
+    const [fresh] = await sql.unsafe(`SELECT note FROM ${events} WHERE id = $1`, [note.id]);
     assert.equal(fresh.note, 'Handle cracked on two units in the last delivery');
   });
 });

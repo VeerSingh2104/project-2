@@ -1,8 +1,12 @@
 // Goals 3, 4 and the movement side of 2 and 5: the append-only stock ledger.
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, resetDb, closeDb } from './helpers.js';
-import { StockMovement } from '../src/models/StockMovement.js';
+import { api, resetDb, closeDb, sql, MISSING_ID } from './helpers.js';
+
+// Ledger tables in the test schema, for checks below the API.
+const movements = `"${process.env.DB_SCHEMA}".stock_movements`;
+const effects = `"${process.env.DB_SCHEMA}".stock_effects`;
+const anyMovement = async () => (await sql.unsafe(`SELECT id FROM ${movements} ORDER BY seq LIMIT 1`))[0];
 
 let M;
 let S;
@@ -23,7 +27,7 @@ before(async () => {
   const cat = (await M.post('/api/categories').send({ name: 'Paint' })).body.category;
   wh = (await M.post('/api/locations').send({ code: 'WH', name: 'Warehouse', type: 'warehouse' })).body.location;
   shop = (await M.post('/api/locations').send({ code: 'SH', name: 'Shop', type: 'retail' })).body.location;
-  await M.put(`/api/users/${ctx.staff._id}/locations`).send({ locationIds: [wh.id] });
+  await M.put(`/api/users/${ctx.staff.id}/locations`).send({ locationIds: [wh.id] });
   item = (
     await M.post('/api/items').send({ sku: 'PNT-1', name: 'White paint 5L', unit: 'each', reorderLevel: 2, category: cat.id })
   ).body.item;
@@ -58,7 +62,7 @@ describe('receipts and issues', () => {
   });
 
   test('unknown location and unknown kind are rejected', async () => {
-    assert.equal((await move(M, { kind: 'receipt', quantity: 1, location: '0123456789abcdef01234567' })).status, 400);
+    assert.equal((await move(M, { kind: 'receipt', quantity: 1, location: MISSING_ID })).status, 400);
     assert.equal((await move(M, { kind: 'gift', quantity: 1, location: wh.id })).status, 400);
   });
 });
@@ -71,9 +75,12 @@ describe('transfers', () => {
     assert.equal(await stockAt('SH'), 4);
     assert.equal(await stockAt(), 10, 'a transfer does not change the total');
 
-    const doc = await StockMovement.findById(res.body.movement.id).lean();
+    // One movement row, two effects (from the stock_effects view), source first.
+    const rows = await sql.unsafe(`SELECT location_id, delta FROM ${effects} WHERE movement_id = $1 ORDER BY delta`, [
+      res.body.movement.id,
+    ]);
     assert.deepEqual(
-      doc.effects.map((e) => [e.location.toString(), e.delta]),
+      rows.map((e) => [e.location_id, e.delta]),
       [
         [wh.id, -4],
         [shop.id, 4],
@@ -149,25 +156,39 @@ describe('history and the ledger', () => {
     assert.equal((await move(M, { kind: 'receipt', quantity: 1, location: wh.id })).status, 201);
   });
 
-  test('ledger entries cannot be changed or removed', async () => {
-    const m = await StockMovement.findOne();
-    await assert.rejects(StockMovement.updateOne({ _id: m._id }, { quantity: 999 }), /append-only/);
-    await assert.rejects(StockMovement.deleteOne({ _id: m._id }), /append-only/);
-    m.quantity = 999;
-    await assert.rejects(m.save(), /append-only/);
+  test('the database refuses to change or remove ledger entries, even as the owner', async () => {
+    const m = await anyMovement();
+    await assert.rejects(sql.unsafe(`UPDATE ${movements} SET quantity = 999 WHERE id = $1`, [m.id]), /append-only/);
+    await assert.rejects(sql.unsafe(`DELETE FROM ${movements} WHERE id = $1`, [m.id]), /append-only/);
+    await assert.rejects(sql.unsafe(`TRUNCATE ${movements}`), /append-only/);
+  });
+
+  test('the database refuses malformed movements, whatever the application sends', async () => {
+    const insert = (kind, quantity, to = null, reason = null) =>
+      sql.unsafe(
+        `INSERT INTO ${movements} (item_id, kind, quantity, location_id, to_location_id, reason, recorded_by)
+         SELECT $1, $2, $3, $4, $5, $6, recorded_by FROM ${movements} LIMIT 1`,
+        [item.id, kind, quantity, wh.id, to, reason]
+      );
+    await assert.rejects(insert('issue', -1), /quantity_sign/);
+    await assert.rejects(insert('adjustment', 0, null, 'x'), /quantity_sign/);
+    await assert.rejects(insert('transfer', 1), /transfer_ends/);
+    await assert.rejects(insert('transfer', 1, wh.id), /transfer_ends/);
+    await assert.rejects(insert('receipt', 1, shop.id), /transfer_ends/);
+    await assert.rejects(insert('adjustment', 2), /adjustment_reason/);
   });
 
   test('there is no route to edit or delete a movement', async () => {
-    const m = await StockMovement.findOne();
-    assert.equal((await M.patch(`/api/items/${item.id}/movements/${m._id}`).send({ quantity: 1 })).status, 404);
-    assert.equal((await M.delete(`/api/items/${item.id}/movements/${m._id}`)).status, 404);
+    const m = await anyMovement();
+    assert.equal((await M.patch(`/api/items/${item.id}/movements/${m.id}`).send({ quantity: 1 })).status, 404);
+    assert.equal((await M.delete(`/api/items/${item.id}/movements/${m.id}`)).status, 404);
   });
 });
 
 describe('concurrency', () => {
   // Self-contained (own item, own stock) so it can run on its own with
   // --test-name-pattern. To check it really detects the race, remove the
-  // ledgerSeq bump in stockService.recordMovement: this test should then fail.
+  // FOR UPDATE lock in itemService.findItem: this test should then fail.
   test('simultaneous issues can never take a location below zero', async () => {
     const cat = (await M.get('/api/categories')).body.categories[0];
     const racer = (

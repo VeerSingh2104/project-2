@@ -1,7 +1,9 @@
-import { Item } from '../models/Item.js';
+import { eq, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { categories, items, stockEffects, users } from '../db/schema.js';
+import { totalOnHand } from '../db/stock.js';
 import { HttpError } from '../utils/HttpError.js';
-import { withTransaction } from '../utils/transaction.js';
-import { totalOnHand } from './stockService.js';
+import { findItem } from './itemService.js';
 
 /**
  * Goal 10: low-stock alerts.
@@ -12,127 +14,122 @@ import { totalOnHand } from './stockService.js';
  *
  * Alerts are not stored. "Low" is computed from the ledger on every request,
  * exactly as the item list's low-stock filter does. The only stored state is a
- * manager's dismissal (Item.lowStockDismissal), and every write that leaves the
- * item above its reorder level clears it (see stockService.recordMovement and
- * itemService.updateItem). So a dismissed alert reappears after stock rises
- * above the level and falls back, and not before.
+ * manager's dismissal (items.low_stock_dismissed_by/_at), and every write that
+ * leaves the item above its reorder level clears it (see
+ * stockService.recordMovement and itemService.updateItem). So a dismissed
+ * alert reappears after stock rises above the level and falls back, and not
+ * before.
  */
 
-// MongoDB stage, kept here only until alerts move to Postgres (step 2).
-const STOCK_LOOKUP = {
-  $lookup: {
-    from: 'stockmovements',
-    let: { itemId: '$_id' },
-    pipeline: [
-      { $match: { $expr: { $eq: ['$item', '$$itemId'] } } },
-      { $unwind: '$effects' },
-      { $group: { _id: '$effects.location', qty: { $sum: '$effects.delta' } } },
-    ],
-    as: 'stock',
-  },
-};
+// Active items that are low right now, with their on-hand total.
+const LOW_ITEMS = sql`
+  SELECT i.id, i.sku, i.name, i.unit, i.reorder_level, i.category_id,
+         i.low_stock_dismissed_by, i.low_stock_dismissed_at, s.on_hand,
+         i.low_stock_dismissed_at IS NOT NULL AS dismissed
+    FROM ${items} i
+    CROSS JOIN LATERAL (
+      SELECT coalesce(sum(e.delta), 0)::int AS on_hand FROM ${stockEffects} e WHERE e.item_id = i.id
+    ) s
+   WHERE NOT i.archived AND s.on_hand <= i.reorder_level`;
 
-// Shared start of both queries: active items that are low right now.
-const LOW_ITEMS = [
-  { $match: { archived: false } },
-  STOCK_LOOKUP,
-  { $set: { onHand: { $sum: '$stock.qty' } } },
-  { $match: { $expr: { $lte: ['$onHand', '$reorderLevel'] } } },
-  { $set: { dismissed: { $ne: [{ $ifNull: ['$lowStockDismissal', null] }, null] } } },
-];
-
-function countsFrom(groups) {
-  const counts = { active: 0, dismissed: 0 };
-  for (const g of groups) counts[g._id ? 'dismissed' : 'active'] = g.n;
-  return counts;
-}
+const COUNTS = sql`
+  SELECT count(*) FILTER (WHERE NOT dismissed)::int AS active,
+         count(*) FILTER (WHERE dismissed)::int AS dismissed
+    FROM low`;
 
 // Just the numbers, for the badge in the navigation.
 export async function alertCounts() {
-  const groups = await Item.aggregate([...LOW_ITEMS, { $group: { _id: '$dismissed', n: { $sum: 1 } } }]);
-  return countsFrom(groups);
+  const [counts] = await db.execute(sql`WITH low AS (${LOW_ITEMS}) ${COUNTS}`);
+  return { active: counts.active, dismissed: counts.dismissed };
 }
 
 /**
  * One page of alerts, most urgent first: out of stock, then by how full the
- * shelf is relative to its reorder level (2 of 50 before 4 of 5), then name.
+ * shelf is relative to its reorder level (1 of 5 before 90 of 100), then name.
+ * Counts for both tabs come back in the same round trip.
  */
 export async function listAlerts({ status, page, pageSize }) {
-  const [result] = await Item.aggregate([
-    ...LOW_ITEMS,
-    {
-      $facet: {
-        counts: [{ $group: { _id: '$dismissed', n: { $sum: 1 } } }],
-        rows: [
-          { $match: { dismissed: status === 'dismissed' } },
-          {
-            $set: {
-              // onHand > 0 here implies reorderLevel > 0, so no division by zero.
-              fill: { $cond: [{ $lte: ['$onHand', 0] }, 0, { $divide: ['$onHand', '$reorderLevel'] }] },
-            },
-          },
-          { $sort: { fill: 1, name: 1, _id: 1 } },
-          { $skip: (page - 1) * pageSize },
-          { $limit: pageSize },
-          { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'category' } },
-          { $lookup: { from: 'users', localField: 'lowStockDismissal.by', foreignField: '_id', as: 'dismissedBy' } },
-          {
-            $project: {
-              sku: 1,
-              name: 1,
-              unit: 1,
-              reorderLevel: 1,
-              onHand: 1,
-              lowStockDismissal: 1,
-              category: { $first: '$category' },
-              dismissedBy: { $first: '$dismissedBy' },
-            },
-          },
-        ],
-      },
-    },
-  ]).collation({ locale: 'en', strength: 2 });
+  const rows = await db.execute(sql`
+    WITH low AS (${LOW_ITEMS}),
+         counts AS (${COUNTS})
+    SELECT c.active AS count_active, c.dismissed AS count_dismissed, r.*
+      FROM counts c
+      LEFT JOIN LATERAL (
+        SELECT low.*, cat.name AS category_name, u.name AS dismissed_by_name,
+               -- on_hand > 0 here implies reorder_level > 0: no division by zero.
+               CASE WHEN low.on_hand <= 0 THEN 0 ELSE low.on_hand::numeric / low.reorder_level END AS fill
+          FROM low
+          JOIN ${categories} cat ON cat.id = low.category_id
+          LEFT JOIN ${users} u ON u.id = low.low_stock_dismissed_by
+         WHERE low.dismissed = ${status === 'dismissed'}
+         ORDER BY fill, lower(low.name), low.id
+         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+      ) r ON true
+     ORDER BY r.fill, lower(r.name), r.id`);
 
-  const counts = countsFrom(result.counts);
+  const counts = { active: rows[0].count_active, dismissed: rows[0].count_dismissed };
   const total = counts[status];
-  return { rows: result.rows, counts, total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+  return {
+    rows: rows
+      .filter((r) => r.id)
+      .map((r) => ({
+        id: r.id,
+        sku: r.sku,
+        name: r.name,
+        unit: r.unit,
+        reorderLevel: r.reorder_level,
+        onHand: r.on_hand,
+        category: { id: r.category_id, name: r.category_name },
+        dismissed: r.low_stock_dismissed_at
+          ? { at: r.low_stock_dismissed_at, by: { id: r.low_stock_dismissed_by, name: r.dismissed_by_name } }
+          : null,
+      })),
+    counts,
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 /**
  * Hide an item's alert until it next rises above its reorder level.
  *
- * Checks and writes inside one transaction: the write to the item document
- * conflicts with any movement committed meanwhile (movements write the same
- * document), so the check is re-run on fresh stock rather than dismissing an
- * alert that a concurrent receipt has already resolved.
+ * Takes the same row lock as stock movements, so a dismissal and a movement
+ * on the same item never interleave: if a receipt lifting the item above its
+ * level commits first, this sees the new stock and refuses (409) instead of
+ * hiding an alert that has already ended.
  */
 export async function dismissAlert(itemId, actor) {
-  return withTransaction(async (session) => {
-    const item = await Item.findById(itemId).session(session);
+  return db.transaction(async (tx) => {
+    const item = await findItem(itemId, tx, { lock: true });
     if (!item) throw HttpError.notFound('Item not found');
     if (item.archived) throw HttpError.conflict('Archived items have no low-stock alert');
 
-    const onHand = await totalOnHand(itemId, { session });
+    const onHand = await totalOnHand(itemId, tx);
     if (onHand > item.reorderLevel) {
       throw HttpError.conflict(`Stock (${onHand}) is above the reorder level (${item.reorderLevel}); there is no alert to dismiss`);
     }
     // Already dismissed: keep the original who and when.
-    if (item.lowStockDismissal) return item;
+    if (item.lowStockDismissedAt) return item;
 
-    item.lowStockDismissal = { by: actor._id, at: new Date() };
-    // Not an edit of the item itself, so updatedAt is left alone.
-    await item.save({ session, timestamps: false });
-    return item;
+    // Not an edit of the item itself, so updated_at is left alone.
+    const [updated] = await tx
+      .update(items)
+      .set({ lowStockDismissedBy: actor.id, lowStockDismissedAt: new Date() })
+      .where(eq(items.id, itemId))
+      .returning();
+    return updated;
   });
 }
 
 // Undo a dismissal made by mistake: the alert shows again straight away.
 export async function reopenAlert(itemId) {
-  const item = await Item.findOneAndUpdate(
-    { _id: itemId },
-    { $set: { lowStockDismissal: null } },
-    { timestamps: false, returnDocument: 'after' }
-  );
+  const [item] = await db
+    .update(items)
+    .set({ lowStockDismissedBy: null, lowStockDismissedAt: null })
+    .where(eq(items.id, itemId))
+    .returning();
   if (!item) throw HttpError.notFound('Item not found');
   return item;
 }

@@ -1,28 +1,31 @@
-import mongoose from 'mongoose';
-import { Item } from '../models/Item.js';
-import { Location } from '../models/Location.js';
-import { ROLES, canActAt } from '../db/users.js';
-import { StockMovement, MOVEMENT_KINDS, buildEffects } from '../models/StockMovement.js';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { items, locations, MOVEMENT_KINDS, stockMovements, users } from '../db/schema.js';
+import { onHandByLocation, totalOnHand } from '../db/stock.js';
+import { canActAt, ROLES } from '../db/users.js';
 import { HttpError } from '../utils/HttpError.js';
-import { withTransaction } from '../utils/transaction.js';
+import { findItem } from './itemService.js';
 
-const { ObjectId } = mongoose.Types;
+export { MOVEMENT_KINDS, onHandByLocation, totalOnHand };
 
-// On-hand quantity per location for one item, summed from the ledger.
-// Returns a Map of locationId (string) -> quantity, zero rows omitted.
-export async function onHandByLocation(itemId, { session } = {}) {
-  const rows = await StockMovement.aggregate([
-    { $match: { item: new ObjectId(String(itemId)) } },
-    { $unwind: '$effects' },
-    { $group: { _id: '$effects.location', qty: { $sum: '$effects.delta' } } },
-  ]).session(session ?? null);
-  return new Map(rows.filter((r) => r.qty !== 0).map((r) => [r._id.toString(), r.qty]));
-}
-
-// Total on hand across every location.
-export async function totalOnHand(itemId, options) {
-  const byLocation = await onHandByLocation(itemId, options);
-  return [...byLocation.values()].reduce((a, b) => a + b, 0);
+// The signed change a movement makes at each location it touches: the same
+// rule as the stock_effects view in the database, used here to check the
+// result BEFORE inserting. A transfer is one movement with two effects.
+export function buildEffects({ kind, quantity, location, toLocation }) {
+  switch (kind) {
+    case MOVEMENT_KINDS.RECEIPT:
+    case MOVEMENT_KINDS.ADJUSTMENT:
+      return [{ location, delta: quantity }];
+    case MOVEMENT_KINDS.ISSUE:
+      return [{ location, delta: -quantity }];
+    case MOVEMENT_KINDS.TRANSFER:
+      return [
+        { location, delta: -quantity },
+        { location: toLocation, delta: quantity },
+      ];
+    default:
+      throw new Error(`Unknown movement kind: ${kind}`);
+  }
 }
 
 // Who may record what, where. Checked on the server for every movement.
@@ -39,45 +42,41 @@ function assertAllowed(user, { kind, location }) {
 
 /**
  * Records one movement. Within a single transaction it:
- *  1. claims the item (bumps a counter on the item document), which also
- *     confirms the item exists and isn't archived;
- *  2. sums the ledger for the affected locations;
+ *  1. locks the item's row (SELECT ... FOR UPDATE), which also confirms the
+ *     item exists and isn't archived;
+ *  2. sums the ledger for the item;
  *  3. refuses the movement if any location would go below zero;
  *  4. re-arms a dismissed low-stock alert if stock ends above reorder level;
  *  5. appends the movement.
  *
- * Why step 1: MongoDB transactions use snapshot isolation, so two concurrent
- * issues could each read "10 on hand", each pass the check, and together take
- * the shelf to -10 (write skew). Making every movement for an item write the
- * same document turns that race into a write conflict; the driver retries the
- * loser, which then re-reads the up-to-date balance. Net effect: movements for
- * the same item are serialised, movements for different items run in parallel.
+ * Why step 1: without it, two concurrent issues could each read "10 on hand",
+ * each pass the check, and together take the shelf to -10 (write skew). With
+ * the lock, the second waits until the first commits, then (READ COMMITTED:
+ * each statement sees the latest committed data) sums a balance that already
+ * includes the first. Movements for the same item are serialised; movements
+ * for different items lock different rows and run in parallel.
  */
 export async function recordMovement(itemId, input, user) {
-  const { kind, quantity, location, toLocation = null, reason, note } = input;
+  const { kind, quantity, location, toLocation = null, reason = null, note = null } = input;
   assertAllowed(user, { kind, location });
 
-  return withTransaction(async (session) => {
-    const item = await Item.findOneAndUpdate(
-      { _id: itemId },
-      { $inc: { ledgerSeq: 1 } },
-      { session, timestamps: false, returnDocument: 'after' }
-    );
+  return db.transaction(async (tx) => {
+    const item = await findItem(itemId, tx, { lock: true });
     if (!item) throw HttpError.notFound('Item not found');
     if (item.archived) {
       throw HttpError.conflict('This item is archived; restore it before recording movements');
     }
 
     const locationIds = [location, toLocation].filter(Boolean);
-    const found = await Location.countDocuments({ _id: { $in: locationIds } }).session(session);
+    const found = await tx.$count(locations, inArray(locations.id, locationIds));
     if (found !== locationIds.length) throw HttpError.badRequest('Location does not exist');
 
     const effects = buildEffects({ kind, quantity, location, toLocation });
-    const onHand = await onHandByLocation(itemId, { session });
+    const onHand = await onHandByLocation(itemId, tx);
     const shortfalls = effects
       .map((e) => {
-        const before = onHand.get(String(e.location)) || 0;
-        return { location: String(e.location), before, after: before + e.delta };
+        const before = onHand.get(e.location) || 0;
+        return { location: e.location, before, after: before + e.delta };
       })
       .filter((e) => e.after < 0);
 
@@ -94,35 +93,58 @@ export async function recordMovement(itemId, input, user) {
     // transaction as the movement, so the two can never disagree.
     const sum = (values) => values.reduce((a, b) => a + b, 0);
     const totalAfter = sum([...onHand.values()]) + sum(effects.map((e) => e.delta));
-    if (item.lowStockDismissal && totalAfter > item.reorderLevel) {
-      await Item.updateOne({ _id: itemId }, { $set: { lowStockDismissal: null } }, { session, timestamps: false });
+    if (item.lowStockDismissedAt && totalAfter > item.reorderLevel) {
+      await tx
+        .update(items)
+        .set({ lowStockDismissedBy: null, lowStockDismissedAt: null })
+        .where(eq(items.id, itemId));
     }
 
-    const [movement] = await StockMovement.create(
-      [{ item: itemId, kind, quantity, location, toLocation, effects, reason, note, recordedBy: user._id }],
-      { session }
-    );
+    const [movement] = await tx
+      .insert(stockMovements)
+      .values({ itemId, kind, quantity, locationId: location, toLocationId: toLocation, reason, note, recordedBy: user.id })
+      .returning({ id: stockMovements.id });
     return movement;
   });
 }
 
-// Full history for an item, oldest first, each row carrying the item's total
-// on hand (across all locations) after that movement.
-export async function movementHistory(itemId) {
-  const rows = await StockMovement.aggregate([
-    { $match: { item: new ObjectId(String(itemId)) } },
-    { $sort: { createdAt: 1, _id: 1 } },
-    { $set: { netChange: { $sum: '$effects.delta' } } },
-    {
-      $setWindowFields: {
-        sortBy: { createdAt: 1, _id: 1 },
-        output: { totalAfter: { $sum: '$netChange', window: { documents: ['unbounded', 'current'] } } },
-      },
-    },
-  ]);
-  return StockMovement.populate(rows, [
-    { path: 'location', select: 'code name' },
-    { path: 'toLocation', select: 'code name' },
-    { path: 'recordedBy', select: 'name email' },
-  ]);
+// An item's movements, oldest first, each with its net change to the total
+// (0 for a transfer) and the item's total on hand after it, from a running
+// SUM window. With `movementId`, just that movement (window still over all).
+export async function movementHistory(itemId, { movementId } = {}) {
+  const rows = await db.execute(sql`
+    SELECT * FROM (
+      SELECT m.id, m.kind, m.quantity, m.reason, m.note, m.created_at,
+             m.location_id, l.code AS location_code, l.name AS location_name,
+             m.to_location_id, tl.code AS to_location_code, tl.name AS to_location_name,
+             m.recorded_by, u.name AS recorded_by_name,
+             n.net_change,
+             sum(n.net_change) OVER (ORDER BY m.created_at, m.seq ROWS UNBOUNDED PRECEDING)::int AS total_after,
+             m.created_at AS sort_at, m.seq AS sort_seq
+        FROM ${stockMovements} m
+        JOIN ${locations} l ON l.id = m.location_id
+        LEFT JOIN ${locations} tl ON tl.id = m.to_location_id
+        JOIN ${users} u ON u.id = m.recorded_by
+        CROSS JOIN LATERAL (
+          SELECT CASE m.kind WHEN 'issue' THEN -m.quantity WHEN 'transfer' THEN 0 ELSE m.quantity END AS net_change
+        ) n
+       WHERE m.item_id = ${itemId}
+    ) h
+    ${movementId ? sql`WHERE h.id = ${movementId}` : sql``}
+    ORDER BY h.sort_at, h.sort_seq`);
+
+  const loc = (id, code, name) => (id ? { id, code, name } : null);
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    quantity: r.quantity,
+    location: loc(r.location_id, r.location_code, r.location_name),
+    toLocation: loc(r.to_location_id, r.to_location_code, r.to_location_name),
+    netChange: r.net_change,
+    totalAfter: r.total_after,
+    reason: r.reason,
+    note: r.note,
+    recordedBy: { id: r.recorded_by, name: r.recorded_by_name },
+    createdAt: r.created_at,
+  }));
 }

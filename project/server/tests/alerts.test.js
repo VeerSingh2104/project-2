@@ -3,8 +3,10 @@
 // back only after stock rises above the level and falls back again.
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, resetDb, closeDb } from './helpers.js';
-import { ItemEvent } from '../src/models/ItemEvent.js';
+import { api, resetDb, closeDb, sql, MISSING_ID } from './helpers.js';
+
+const eventCount = async (itemId) =>
+  (await sql.unsafe(`SELECT count(*)::int AS n FROM "${process.env.DB_SCHEMA}".item_events WHERE item_id = $1`, [itemId]))[0].n;
 
 let M, S, cat, wh, shop;
 
@@ -109,7 +111,7 @@ describe('dismissing', () => {
     const gone = await makeItem('GONE', 5);
     await M.post(`/api/items/${gone.id}/archive`);
     assert.equal((await dismiss(gone)).status, 409);
-    assert.equal((await M.post('/api/alerts/64b000000000000000000000/dismiss')).status, 404);
+    assert.equal((await M.post(`/api/alerts/${MISSING_ID}/dismiss`)).status, 404);
   });
 
   test('dismissing twice keeps the first dismissal', async () => {
@@ -123,9 +125,9 @@ describe('dismissing', () => {
 
   test('is not an edit of the item: no timeline entry, updatedAt unchanged', async () => {
     const item = await makeItem('QUIET', 5);
-    const events = await ItemEvent.countDocuments({ item: item.id });
+    const events = await eventCount(item.id);
     await dismiss(item);
-    assert.equal(await ItemEvent.countDocuments({ item: item.id }), events);
+    assert.equal(await eventCount(item.id), events);
     assert.equal((await S.get(`/api/items/${item.id}`)).body.item.updatedAt, item.updatedAt);
   });
 
