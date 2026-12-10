@@ -164,7 +164,8 @@ export function Modal({ title, onClose, children }) {
 // graphite text, like the floor markings it borrows from. A soft yellow
 // tint would be unreadable on white.
 const badgeTones = {
-  slate: 'badge-soft badge-neutral',
+  // Not DaisyUI's neutral: in the dark theme it is almost the panel colour.
+  slate: 'border-base-300 bg-base-200 text-base-content/80',
   amber: 'badge-warning',
   red: 'badge-soft badge-error',
   green: 'badge-soft badge-success',

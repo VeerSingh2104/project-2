@@ -6,6 +6,15 @@ import { toast } from 'sonner'
 import { MapPinned, Plus, Save, ShieldCheck, UserPlus, UserRound } from 'lucide-react'
 import { Badge, BinLabel, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
 
+const initialsOf = (name) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+
 // Manager-only: people and which locations each staff member is responsible for.
 export default function StaffPage() {
   const { data, error, loading, reload } = useApi('/users')
@@ -32,10 +41,15 @@ export default function StaffPage() {
           <tr key={u.id}>
             <td>
               <span className="flex items-center gap-3">
-                <span className="avatar avatar-placeholder">
-                  <span className={`size-8 rounded-full ${u.role === 'manager' ? 'bg-primary text-primary-content' : 'bg-base-300 text-base-content'}`}>
-                    <UserRound className="size-4" aria-hidden="true" />
-                  </span>
+                {/* Initials in a circle, like the account menu. A plain grid
+                    centres them: DaisyUI's avatar only centres a <div> child. */}
+                <span
+                  aria-hidden="true"
+                  className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                    u.role === 'manager' ? 'bg-rack text-white ring-2 ring-warning/70' : 'bg-base-300 text-base-content'
+                  }`}
+                >
+                  {initialsOf(u.name)}
                 </span>
                 <span className="font-medium">{u.name}</span>
               </span>
