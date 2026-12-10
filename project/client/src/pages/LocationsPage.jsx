@@ -36,7 +36,7 @@ export default function LocationsPage() {
         )}
       </PageHeader>
       <ErrorBanner error={error} />
-      <Table head={head} empty={!loading && locations.length === 0 && 'No locations yet.'}>
+      <Table head={head} empty={!loading && locations.length === 0 && 'No locations yet.'} loading={loading && !data}>
         {locations.map((loc) => {
           const TypeIcon = TYPE_ICONS[loc.type] || MapPin
           return (

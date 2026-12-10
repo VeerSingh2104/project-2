@@ -1,11 +1,13 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useState } from 'react'
 import { ChevronDown, FileSpreadsheet, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Package, Tags, TriangleAlert, Users } from 'lucide-react'
 import ChangePasswordModal from './ChangePasswordModal'
 import ConnectionStatus from './ConnectionStatus'
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
-import { AnimatePresence } from 'motion/react'
+import Logo from './Logo'
+import { AnimatePresence, motion } from 'motion/react'
+import { ease } from './motionPresets'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
 
@@ -23,14 +25,6 @@ const MANAGER_NAV = [
 
 const DRAWER_ID = 'app-drawer'
 
-function Wordmark() {
-  return (
-    <span className="font-display text-2xl leading-none" translate="no">
-      Stock Control
-    </span>
-  )
-}
-
 function NavItem({ to, label, icon: Icon, count }) {
   return (
     <li>
@@ -42,24 +36,41 @@ function NavItem({ to, label, icon: Icon, count }) {
           if (toggle) toggle.checked = false
         }}
         className={({ isActive }) =>
-          `gap-3 rounded-[4px] py-2 font-medium transition-colors ${
-            isActive
-              ? 'bg-primary text-primary-content hover:bg-primary'
-              : 'text-base-content/75 hover:bg-base-300/70 hover:text-base-content'
+          `relative gap-3 rounded-[5px] py-2 font-medium transition-colors ${
+            isActive ? 'text-white hover:bg-transparent' : 'text-rack-ink/80 hover:bg-white/5 hover:text-white'
           }`
         }
       >
-        <Icon className="size-[1.125rem]" aria-hidden="true" />
-        <span>{label}</span>
+        {({ isActive }) => (
+          <>
+            {/* One marker that slides from the old page's entry to the new one. */}
+            {isActive && (
+              <motion.span
+                layoutId="nav-active"
+                className="absolute inset-0 rounded-[5px] bg-white/10"
+                transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                aria-hidden="true"
+              >
+                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r bg-warning" />
+              </motion.span>
+            )}
+            <Icon className="relative size-[1.125rem]" aria-hidden="true" />
+            <span className="relative">{label}</span>
         {/* Goal 10: the alert count, always visible in the navigation. Safety
             yellow, because that colour means "caution" everywhere in the app. */}
         {count > 0 && (
-          <span
-            className="font-code num ml-auto rounded-[3px] bg-warning px-1.5 py-0.5 text-xs leading-none text-warning-content"
+          <motion.span
+            key={count}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+            className="font-code num relative ml-auto rounded-[3px] bg-warning px-1.5 py-0.5 text-xs leading-none text-warning-content"
             aria-label={`${count} active low-stock alert${count === 1 ? '' : 's'}`}
           >
             {count > 99 ? '99+' : count}
-          </span>
+          </motion.span>
+        )}
+          </>
         )}
       </NavLink>
     </li>
@@ -68,6 +79,7 @@ function NavItem({ to, label, icon: Icon, count }) {
 
 export default function Layout() {
   const { user, logout, isManager } = useAuth()
+  const { pathname } = useLocation()
   const [changingPassword, setChangingPassword] = useState(false)
   // Refetched by the sync bus whenever stock, items or reorder levels change.
   const alertCount = useApi('/alerts/count').data?.active ?? 0
@@ -83,12 +95,12 @@ export default function Layout() {
       <input id={DRAWER_ID} type="checkbox" className="drawer-toggle" />
 
       <div className="drawer-content flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-base-300 bg-base-100 px-3 sm:px-5">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-base-300 bg-base-100/85 px-3 backdrop-blur-md sm:px-5">
           <label htmlFor={DRAWER_ID} className="btn btn-square btn-ghost btn-sm lg:hidden" aria-label="Open menu">
             <Menu className="size-5" aria-hidden="true" />
           </label>
           <span className="lg:hidden">
-            <Wordmark />
+            <Logo />
           </span>
 
           <div className="ml-auto flex items-center gap-1">
@@ -103,7 +115,7 @@ export default function Layout() {
               aria-label="Account menu"
               className="flex cursor-pointer items-center gap-2 rounded-[4px] py-1 pr-2 pl-1 transition-colors hover:bg-base-200"
             >
-              <span className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-content">
+              <span className="grid size-8 place-items-center rounded-full bg-rack text-xs font-semibold text-white ring-2 ring-warning/70">
                 {initials}
               </span>
               <span className="hidden text-left leading-tight sm:block">
@@ -112,7 +124,7 @@ export default function Layout() {
               </span>
               <ChevronDown className="hidden size-4 text-base-content/50 sm:block" aria-hidden="true" />
             </div>
-            <ul tabIndex={0} className="menu dropdown-content z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+            <ul tabIndex={0} className="menu dropdown-content z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-2 shadow-lift">
               {/* Plain header, not a menu item: min-w-0 lets the email truncate. */}
               <li className="pointer-events-none mb-1 border-b border-base-300 px-2 pt-1 pb-3">
                 <div className="block min-w-0 p-0">
@@ -144,25 +156,36 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-7 sm:px-6 lg:px-10">
-          <Outlet />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 lg:px-10">
+          {/* Each page rises in as you arrive on it. Keyed on the path, so
+              changing a filter (the query string) doesn't replay it. */}
+          <motion.div
+            key={pathname}
+            className="space-y-5"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
 
       <div className="drawer-side z-40">
         <label htmlFor={DRAWER_ID} aria-label="Close menu" className="drawer-overlay" />
-        <aside className="flex min-h-full w-60 flex-col border-r border-base-300 bg-base-200">
-          <div className="flex h-14 items-center px-5">
-            <Wordmark />
+        <aside className="flex min-h-full w-64 flex-col bg-rack text-rack-ink">
+          <div className="flex h-14 items-center border-b border-rack-line px-5 text-white">
+            <Logo />
           </div>
-          <ul className="menu w-full gap-0.5 px-3 pt-3">
+          <p className="px-6 pt-5 pb-1 text-xs font-medium text-rack-ink/55">Stock</p>
+          <ul className="menu w-full gap-0.5 px-3">
             {NAV.map((n) => (
               <NavItem key={n.to} {...n} count={n.badge === 'alerts' ? alertCount : 0} />
             ))}
           </ul>
           {isManager && (
             <>
-              <p className="mt-6 px-6 pb-1 text-sm text-base-content/55">Manager</p>
+              <p className="mt-5 px-6 pb-1 text-xs font-medium text-rack-ink/55">Manager</p>
               <ul className="menu w-full gap-0.5 px-3">
                 {MANAGER_NAV.map((n) => (
                   <NavItem key={n.to} {...n} />
@@ -170,6 +193,15 @@ export default function Layout() {
               </ul>
             </>
           )}
+          <div className="mt-auto border-t border-rack-line px-5 py-4">
+            <p className="truncate text-sm font-medium text-white">{user.name}</p>
+            <p className="text-xs text-rack-ink/60">
+              {user.role === 'manager' ? 'Manager' : 'Staff'}
+              {user.role === 'staff' &&
+                user.assignedLocations?.length > 0 &&
+                `, ${user.assignedLocations.length} location${user.assignedLocations.length === 1 ? '' : 's'}`}
+            </p>
+          </div>
         </aside>
       </div>
 

@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowRight, ArrowRightLeft, ArrowUpFromLine, SlidersHorizontal } from 'lucide-react'
-import { BinLabel, Loading, Table } from './ui'
+import { BinLabel, Skeleton, Table } from './ui'
 
 // Stock in is blue and stock out is orange, as in the dashboard chart;
 // transfers and adjustments are neutral (they don't change the business's
@@ -17,7 +17,12 @@ const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`)
 // The ledger for one item. The API returns it oldest first with a running
 // total; shown newest first so the latest activity is at the top.
 export default function MovementHistory({ movements, loading }) {
-  if (loading) return <Loading label="Loading movements…" />
+  if (loading)
+    return (
+      <div className="rounded-box border border-base-300 bg-base-100 p-4 shadow-panel">
+        <Skeleton rows={3} label="Loading movements…" />
+      </div>
+    )
   const rows = [...movements].reverse()
   return (
     <Table

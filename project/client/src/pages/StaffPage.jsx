@@ -27,7 +27,7 @@ export default function StaffPage() {
         </Button>
       </PageHeader>
       <ErrorBanner error={error} />
-      <Table head={['Name', 'Email', 'Role', 'Assigned locations', '']} empty={!loading && users.length === 0 && 'No users.'}>
+      <Table head={['Name', 'Email', 'Role', 'Assigned locations', '']} empty={!loading && users.length === 0 && 'No users.'} loading={loading && !data}>
         {users.map((u) => (
           <tr key={u.id}>
             <td>

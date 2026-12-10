@@ -69,7 +69,7 @@ export default function CategoriesPage() {
 
       <ErrorBanner error={actionError || error} />
 
-      <Table head={['Name', '']} empty={!loading && categories.length === 0 && 'No categories yet.'}>
+      <Table head={['Name', '']} empty={!loading && categories.length === 0 && 'No categories yet.'} loading={loading && !data}>
         {categories.map((c) => (
           <tr key={c.id}>
             <td>

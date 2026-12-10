@@ -5,7 +5,8 @@ import { BellOff, BellRing, Info, PackageX, TriangleAlert } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
-import { Badge, Button, ErrorBanner, Loading, PageHeader, Pagination, Table } from '../components/ui'
+import { Badge, Button, ErrorBanner, PageHeader, Pagination, Table } from '../components/ui'
+import { GrowBar } from '../components/motion'
 
 const TABS = [
   { key: 'active', label: 'Active', icon: TriangleAlert },
@@ -96,6 +97,7 @@ export default function AlertsPage() {
 
       <Table
         head={head}
+        loading={loading && !data}
         empty={
           data && alerts.length === 0
             ? status === 'active'
@@ -116,7 +118,6 @@ export default function AlertsPage() {
           />
         ))}
       </Table>
-      {loading && !data && <Loading label="Loading alerts…" />}
 
       {data && data.totalPages > 1 && <Pagination data={data} noun="alert" onPage={(p) => go({ status, page: String(p) })} />}
     </div>
@@ -152,11 +153,11 @@ function AlertRow({ alert, status, isManager, busy, onDismiss, onReopen }) {
         </div>
         {/* How much of the reorder level is still on the shelf. */}
         <div
-          className="mt-1.5 h-1.5 w-full bg-base-300"
+          className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-base-300"
           role="img"
           aria-label={`${onHand} of reorder level ${reorderLevel}`}
         >
-          <div className={`h-full ${out ? 'bg-error' : 'bg-warning'}`} style={{ width: `${fill}%` }} />
+          <GrowBar percent={fill} delay={0.2} className={`h-full rounded-full ${out ? 'bg-error' : 'bg-warning'}`} />
         </div>
       </td>
       <td className="text-sm">

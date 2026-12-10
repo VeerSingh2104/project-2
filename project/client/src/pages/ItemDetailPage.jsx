@@ -11,7 +11,8 @@ import ItemFormModal from '../components/ItemFormModal'
 import ItemTimeline from '../components/ItemTimeline'
 import RecordMovementForm from '../components/RecordMovementForm'
 import MovementHistory from '../components/MovementHistory'
-import { Badge, BinLabel, Button, Card, ErrorBanner, Loading, PageHeader } from '../components/ui'
+import { Badge, BinLabel, Button, Card, ErrorBanner, Loading, PageHeader, Skeleton } from '../components/ui'
+import { GrowBar } from '../components/motion'
 
 export default function ItemDetailPage() {
   const { id } = useParams()
@@ -135,9 +136,9 @@ function StockSection({ item }) {
 
   return (
     <>
-      <section aria-label="Stock" className="relative overflow-hidden rounded-box border border-base-300 bg-base-100">
-        {/* Safety yellow only when there is something to do about it. */}
-        {low && <span className="absolute inset-x-0 top-0 h-1 bg-warning" aria-hidden="true" />}
+      <section aria-label="Stock" className="relative overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-panel">
+        {/* Hazard tape only when there is something to do about it. */}
+        {low && <span className="hazard-tape absolute inset-x-0 top-0 h-1.5" aria-hidden="true" />}
         <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,15rem)_1fr]">
           <div>
             <p className="font-medium">On hand, all locations</p>
@@ -146,7 +147,7 @@ function StockSection({ item }) {
             {stock.data ? (
               <>
                 <p className="mt-1 flex items-baseline gap-2">
-                  <AnimatedNumber value={total} className="num font-display text-7xl" />
+                  <AnimatedNumber value={total} countUp className="num font-display text-7xl" />
                   <span className="text-lg text-base-content/60">{item.unit}</span>
                 </p>
                 <p className={`mt-2 text-sm ${low ? 'font-medium text-warning-ink' : 'text-base-content/60'}`}>
@@ -156,20 +157,36 @@ function StockSection({ item }) {
                 </p>
               </>
             ) : (
-              !stock.error && <Loading label="Loading stock…" />
+              !stock.error && (
+                <div className="mt-3 space-y-3" role="status" aria-label="Loading stock…">
+                  <div className="skeleton-bar h-16 w-28" />
+                  <div className="skeleton-bar h-4 w-48" />
+                </div>
+              )
             )}
           </div>
           <div className="min-w-0">
             <ErrorBanner error={stock.error} />
+            {!stock.data && !stock.error && <Skeleton rows={4} label="Loading stock by location…" />}
             <ul className="divide-y divide-base-300 border-base-300 not-empty:border-y">
-              {byLocation.map((row) => (
-                <li key={row.location.id} className="flex items-center gap-3 py-2.5">
-                  <BinLabel code={row.location.code} />
-                  <span className="min-w-0 flex-1 truncate text-base-content/80">{row.location.name}</span>
-                  <AnimatedNumber
-                    value={row.quantity}
-                    className={`num font-display text-2xl ${row.quantity > 0 ? '' : 'text-base-content/35'}`}
-                  />
+              {byLocation.map((row, i) => (
+                <li key={row.location.id} className="py-2.5">
+                  <div className="flex items-center gap-3">
+                    <BinLabel code={row.location.code} />
+                    <span className="min-w-0 flex-1 truncate text-base-content/80">{row.location.name}</span>
+                    <AnimatedNumber
+                      value={row.quantity}
+                      className={`num font-display text-2xl ${row.quantity > 0 ? '' : 'text-base-content/35'}`}
+                    />
+                  </div>
+                  {/* This location's share of the total. */}
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-base-200" aria-hidden="true">
+                    <GrowBar
+                      percent={total > 0 ? (row.quantity / total) * 100 : 0}
+                      delay={0.1 + i * 0.05}
+                      className="h-full rounded-full bg-[var(--viz-1)]"
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

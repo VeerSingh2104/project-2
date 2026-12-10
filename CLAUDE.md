@@ -70,14 +70,14 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 - The client fetches with `useApi(path)`, which also refetches on realtime sync.
 - Light and dark themes (`stock`, `stock-dark` in `index.css`; `src/theme.js`). Use theme colours, never fixed hex.
 - The "warehouse floor" look:
-  - **Palette:** concrete greys and graphite.
+  - **Palette:** concrete greys and graphite. The sidebar is graphite "racking" (`bg-rack`) in both themes. Panels are raised with `shadow-panel`; hover and pop-overs use `shadow-lift`.
   - **Safety yellow** (`warning`) means caution or low stock and nothing else. As text it is `text-warning-ink`, because `text-warning` is too faint on white.
   - **Stock in and out:** `text-in-ink` and `text-out-ink`, matching the chart's `var(--viz-1)` and `var(--viz-2)`.
   - **Type:** one family, Archivo. `font-display` for headings and big numbers, `font-code` for SKUs and CSV names (never monospace), `num` for quantities.
   - **Location codes:** always `<BinLabel code=…/>`.
   - **Copy:** sentence case. No all-caps labels, no " · " joins.
-  - **Surfaces:** flat panels, no resting shadows.
-  - **Motion:** only in answer to the person's action; no entrance animations.
+  - **Hazard tape** (`hazard-tape`) marks the one thing needing action: the low-stock tile and panel, and the landing page's call to action.
+  - **Motion:** use the helpers in `src/components/motion.jsx` (`Stagger`/`StaggerItem`, `Reveal`, `AnimatedNumber` with `countUp`, `GrowBar`), plus `Skeleton` / `Table loading` for loading states. Keep it short and eased out (`ease` in `motionPresets.js`). Only count up a number once its real data is in. Everything must respect reduced motion.
 
 ## Git
 

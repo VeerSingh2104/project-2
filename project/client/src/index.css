@@ -7,8 +7,8 @@
    concrete floors, graphite racking, white bin labels, and safety yellow,
    which here means one thing only: caution (low stock). Stock going in and
    out uses the chart's blue/orange pair everywhere, so red stays for errors.
-   Small radii (sheet-metal labels, not pills), and no resting shadows: panels
-   sit flat on the floor and are told apart by a single line. */
+   Small radii (sheet-metal labels, not pills). Panels are lifted off the
+   floor by a hairline and a soft two-layer shadow (--shadow-panel). */
 @plugin "daisyui/theme" {
   name: "stock";
   default: true;
@@ -35,7 +35,7 @@
   --color-error-content: #ffffff;
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
-  --radius-box: 0.375rem;
+  --radius-box: 0.5rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -73,7 +73,7 @@
   --color-error-content: #0f1113;
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
-  --radius-box: 0.375rem;
+  --radius-box: 0.5rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -88,6 +88,12 @@
    --warning-ink  safety yellow is unreadable as text on white, so caution
                   text uses a deep ochre; on dark the yellow itself reads. */
 :root {
+  /* The sidebar is graphite racking in both themes. */
+  --rack: #1b1f24;
+  --rack-line: #2c3238;
+  --rack-ink: #c9ced3;
+  --shadow-panel: 0 1px 2px rgb(16 24 32 / 0.05), 0 2px 8px -2px rgb(16 24 32 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(16 24 32 / 0.06), 0 12px 28px -8px rgb(16 24 32 / 0.16);
   --viz-1: #257de0;
   --viz-2: #f47230;
   --in-ink: #1c66bd;
@@ -95,6 +101,10 @@
   --warning-ink: #8a6d00;
 }
 [data-theme="stock-dark"] {
+  --rack: #101316;
+  --rack-line: #252a30;
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 28px -8px rgb(0 0 0 / 0.5);
   --viz-1: #338ced;
   --viz-2: #e76624;
   --in-ink: #6aaaf0;
@@ -103,6 +113,10 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    --rack: #101316;
+    --rack-line: #252a30;
+    --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 28px -8px rgb(0 0 0 / 0.5);
     --viz-1: #338ced;
     --viz-2: #e76624;
     --in-ink: #6aaaf0;
@@ -112,6 +126,11 @@
 }
 
 @theme inline {
+  --color-rack: var(--rack);
+  --color-rack-line: var(--rack-line);
+  --color-rack-ink: var(--rack-ink);
+  --shadow-panel: var(--shadow-panel);
+  --shadow-lift: var(--shadow-lift);
   --color-warning-ink: var(--warning-ink);
   --color-in-ink: var(--in-ink);
   --color-out-ink: var(--out-ink);
@@ -205,4 +224,63 @@ option {
 .chart-week:focus-visible > rect:first-child {
   stroke: var(--color-base-content);
   stroke-width: 2;
+}
+
+/* Buttons give a little under the finger. */
+.btn {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Loading placeholders: a soft sheen travels across the shape of what's coming. */
+@utility skeleton-bar {
+  border-radius: 4px;
+  background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklab, var(--color-base-100) 70%, transparent) 50%,
+      transparent 100%
+    )
+    0 0 / 200% 100% no-repeat,
+    color-mix(in oklab, var(--color-base-content) 9%, transparent);
+  animation: sheen 1.4s ease-in-out infinite;
+}
+@keyframes sheen {
+  from {
+    background-position: 150% 0, 0 0;
+  }
+  to {
+    background-position: -50% 0, 0 0;
+  }
+}
+
+/* Black-and-yellow hazard tape, used once per page at most: the edge of
+   the call-to-action band and the low-stock panel. */
+@utility hazard-tape {
+  background: repeating-linear-gradient(-45deg, var(--color-warning) 0 10px, #22272e 10px 20px);
+}
+
+/* The faint layout grid of a warehouse floor plan, behind the landing hero. */
+@utility floor-grid {
+  background-image: linear-gradient(color-mix(in oklab, var(--color-base-content) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--color-base-content) 7%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
+}
+
+/* A live dot: a ring that breathes out from it. */
+@utility pulse-ring {
+  animation: pulse-ring 2s ease-out infinite;
+}
+@keyframes pulse-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
 }

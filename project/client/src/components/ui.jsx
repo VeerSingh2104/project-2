@@ -1,7 +1,6 @@
 // Shared UI primitives built on DaisyUI component classes and lucide icons,
 // so every page shares one look and the theme lives in index.css.
-// Motion here only answers what the person did (a dialog opening, an error
-// appearing); nothing animates just because a page loaded.
+// Motion follows the vocabulary in motion.jsx: short, eased out, small moves.
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -91,18 +90,19 @@ export function PageHeader({ title, subtitle, children }) {
 // A flat panel on the concrete. `icon` is accepted for older callers but not
 // drawn: section titles carry the meaning on their own.
 // eslint-disable-next-line no-unused-vars
-export function Card({ title, icon, actions, className = '', children }) {
+export function Card({ title, icon, subtitle, actions, className = '', children }) {
   return (
-    <section className={`rounded-box border border-base-300 bg-base-100 ${className}`}>
-      <div className="flex flex-col gap-4 p-5">
-        {(title || actions) && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className={`rounded-box border border-base-300 bg-base-100 shadow-panel ${className}`}>
+      {(title || actions) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-5 py-3.5">
+          <div className="min-w-0">
             {title && <h2 className="font-display text-xl">{title}</h2>}
-            {actions}
+            {subtitle && <p className="text-sm text-base-content/60">{subtitle}</p>}
           </div>
-        )}
-        {children}
-      </div>
+          {actions}
+        </div>
+      )}
+      <div className="flex flex-col gap-4 p-5">{children}</div>
     </section>
   )
 }
@@ -181,14 +181,14 @@ export function Badge({ children, tone = 'slate', icon: Icon }) {
   )
 }
 
-export function Table({ head, children, empty }) {
+export function Table({ head, children, empty, loading = false }) {
   // Rows slide into their new places when the person sorts, filters, or a
   // row is added or removed: motion that shows what their action changed.
   const [bodyRef] = useAutoAnimate({ duration: 200 })
   return (
-    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-panel">
       <table className="table">
-        <thead className="border-b border-base-300 text-[0.8125rem] font-medium text-base-content/60">
+        <thead className="border-b border-base-300 bg-base-200/50 text-[0.8125rem] font-medium text-base-content/65">
           <tr>
             {head.map((h, i) => (
               <th key={`${h}-${i}`} className="font-medium">
@@ -199,12 +199,33 @@ export function Table({ head, children, empty }) {
         </thead>
         <tbody ref={bodyRef}>{children}</tbody>
       </table>
+      {loading && (
+        <div className="px-4 py-3">
+          <Skeleton rows={6} />
+        </div>
+      )}
       {empty && (
         <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-base-content/60">
           <Inbox className="size-7 text-base-content/40" aria-hidden="true" />
           {empty}
         </div>
       )}
+    </div>
+  )
+}
+
+// The shape of a list that is on its way: rows of placeholder bars with a
+// travelling sheen, so the page doesn't jump when the data lands.
+export function Skeleton({ rows = 4, label = 'Loading…', className = '' }) {
+  return (
+    <div className={`space-y-3 py-2 ${className}`} role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-4">
+          <div className="skeleton-bar h-4 w-24" />
+          <div className="skeleton-bar h-4 flex-1" style={{ maxWidth: `${70 - ((i * 13) % 30)}%` }} />
+          <div className="skeleton-bar ml-auto h-4 w-12" />
+        </div>
+      ))}
     </div>
   )
 }

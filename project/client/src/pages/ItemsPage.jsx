@@ -160,6 +160,7 @@ export default function ItemsPage() {
         <Table
           head={['SKU', 'Name', 'Category', locationFilter ? `On hand at ${locationFilter.code}` : 'On hand', 'Reorder level', '']}
           empty={!loading && data && items.length === 0 && 'No items match these filters.'}
+          loading={loading && !data}
         >
           {items.map((item) => (
             <tr

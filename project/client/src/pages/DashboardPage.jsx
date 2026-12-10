@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Clock } from 'lucide-react'
+import { ArrowUpRight, Boxes, Clock, PackageSearch, Repeat2, TriangleAlert } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
-import { AnimatedNumber } from '../components/motion'
-import { BinLabel, Card, ErrorBanner, Loading, PageHeader } from '../components/ui'
+import { AnimatedNumber, GrowBar, Stagger, StaggerItem } from '../components/motion'
+import { BinLabel, Card, ErrorBanner, PageHeader, Skeleton } from '../components/ui'
 import WeeklyVolumeChart from '../components/WeeklyVolumeChart'
 
 const num = new Intl.NumberFormat('en')
@@ -41,7 +41,7 @@ export default function DashboardPage() {
       )}
 
       <ErrorBanner error={error} />
-      {loading && !data && <Loading label="Loading the dashboard…" />}
+      {loading && !data && <DashboardSkeleton />}
       {data && <Dashboard data={data} />}
     </div>
   )
@@ -58,6 +58,7 @@ export function Dashboard({ data }) {
       value: totals.activeItems,
       note: 'Archived items not counted',
       to: '/items',
+      icon: Boxes,
     },
     {
       label: 'At or below reorder level',
@@ -65,42 +66,47 @@ export function Dashboard({ data }) {
       tone: low > 0 ? 'warning' : null,
       note: low === 0 ? 'Nothing to reorder' : dismissed > 0 ? `${totals.openAlerts} open, ${dismissed} dismissed` : 'All open alerts',
       to: '/items?lowStock=true',
+      icon: TriangleAlert,
     },
     {
       label: 'Movements today',
       value: totals.movementsToday,
       note: 'Since midnight',
+      icon: Repeat2,
     },
     {
       label: 'Items moved this week',
       value: totals.itemsMovedThisWeek,
       note: 'Distinct items since Monday',
+      icon: PackageSearch,
     },
   ]
 
   return (
     <>
-      {/* The tally board: four figures on one panel, divided by rules like a
-          whiteboard by the loading bay. */}
-      <section aria-label="Headline numbers" className="grid overflow-hidden rounded-box border border-base-300 bg-base-100 sm:grid-cols-2 xl:grid-cols-4">
+      {/* The tally board: four figures that arrive one after another and
+          count up to their value. */}
+      <Stagger as="section" aria-label="Headline numbers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" gap={0.07}>
         {tiles.map((t) => (
-          <Tally key={t.label} {...t} />
+          <StaggerItem key={t.label}>
+            <Tally {...t} />
+          </StaggerItem>
         ))}
-      </section>
+      </Stagger>
 
-      <Card title="Receipts and issues, last 8 weeks">
+      <Card title="Receipts and issues" subtitle="Quantity in and out, last 8 weeks">
         <WeeklyVolumeChart weeks={weekly} />
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="On hand by category">
+        <Card title="On hand by category" subtitle="Bar: items in stock">
           <Breakdown
             rows={byCategory.map((c) => ({ id: c.id, name: c.name, items: c.items, units: c.units }))}
             linkFor={(id) => `/items?category=${id}`}
             empty="No categories yet."
           />
         </Card>
-        <Card title="On hand by location">
+        <Card title="On hand by location" subtitle="Bar: items in stock">
           <Breakdown
             rows={byLocation.map((l) => ({ id: l.id, name: l.name, code: l.code, items: l.items, units: l.units }))}
             linkFor={(id) => `/items?location=${id}`}
@@ -117,25 +123,67 @@ export function Dashboard({ data }) {
   )
 }
 
-function Tally({ label, value, note, to, tone }) {
+function Tally({ label, value, note, to, tone, icon: Icon }) {
   const caution = tone === 'warning'
   const body = (
     <>
-      {/* Safety yellow marks the one figure that needs action. */}
-      {caution && <span className="absolute inset-x-0 top-0 h-1 bg-warning" aria-hidden="true" />}
-      <AnimatedNumber value={value} className="num font-display block text-5xl" />
-      <span className="mt-2 block font-medium">{label}</span>
-      <span className={`block text-sm ${caution ? 'text-warning-ink' : 'text-base-content/60'}`}>{note}</span>
+      {/* Hazard tape marks the one figure that needs action. */}
+      {caution && <span className="hazard-tape absolute inset-x-0 top-0 h-1.5" aria-hidden="true" />}
+      <span className="flex items-start justify-between gap-3">
+        <AnimatedNumber value={value} countUp className="num font-display block text-5xl" />
+        <span
+          className={`grid size-10 shrink-0 place-items-center rounded-lg ${
+            caution ? 'bg-warning text-warning-content' : 'bg-base-200 text-base-content/70'
+          }`}
+        >
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+      </span>
+      <span className="mt-3 flex items-center gap-1 font-semibold">
+        {label}
+        {to && (
+          <ArrowUpRight
+            className="size-4 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-60"
+            aria-hidden="true"
+          />
+        )}
+      </span>
+      <span className={`block text-sm ${caution ? 'font-medium text-warning-ink' : 'text-base-content/60'}`}>{note}</span>
     </>
   )
-  const cell =
-    'relative border-base-300 px-5 pt-5 pb-4 not-first:border-t sm:not-first:border-t-0 sm:nth-[n+3]:border-t xl:nth-[n+3]:border-t-0 sm:even:border-l xl:not-first:border-l'
+  const cell = 'group relative block h-full overflow-hidden rounded-box border border-base-300 bg-base-100 px-5 pt-5 pb-4 shadow-panel'
   return to ? (
-    <Link to={to} className={`${cell} transition-colors hover:bg-base-200/60`}>
+    <Link to={to} className={`${cell} transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-base-content/20 hover:shadow-lift`}>
       {body}
     </Link>
   ) : (
     <div className={cell}>{body}</div>
+  )
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-5" role="status" aria-label="Loading the dashboard…">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="rounded-box border border-base-300 bg-base-100 p-5 shadow-panel">
+            <div className="skeleton-bar h-11 w-20" />
+            <div className="skeleton-bar mt-4 h-4 w-36" />
+            <div className="skeleton-bar mt-2 h-3 w-28" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-box border border-base-300 bg-base-100 p-5 shadow-panel">
+        <div className="skeleton-bar h-56 w-full" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-box border border-base-300 bg-base-100 p-5 shadow-panel">
+            <Skeleton rows={5} />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -147,7 +195,7 @@ function Breakdown({ rows, linkFor, empty }) {
   const most = Math.max(1, ...rows.map((r) => r.items))
   return (
     <ul className="divide-y divide-base-300">
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <li key={r.id}>
           <Link to={linkFor(r.id)} className="group -mx-2 block rounded-[4px] px-2 py-3 hover:bg-base-200/60">
             <div className="flex items-center justify-between gap-3">
@@ -159,8 +207,8 @@ function Breakdown({ rows, linkFor, empty }) {
                 {r.items === 0 ? 'Nothing in stock' : `${r.items} ${r.items === 1 ? 'item' : 'items'} in stock`}
               </span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-[1px] bg-base-200" aria-hidden="true">
-              <div className="h-full bg-base-content/40" style={{ width: `${(r.items / most) * 100}%` }} />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-base-200" aria-hidden="true">
+              <GrowBar percent={(r.items / most) * 100} delay={0.15 + i * 0.05} className="h-full rounded-full bg-base-content/70" />
             </div>
             {r.units.length > 0 && (
               <p className="num mt-1.5 flex flex-wrap gap-x-4">

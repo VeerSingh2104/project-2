@@ -196,3 +196,24 @@ I reviewed screenshots of every page in light, dark and at phone width, then ran
   - placeholders that end in "…";
   - a `theme-color` and a proper favicon in place of Vite's.
 - **Not taken:** the guideline to put headings and buttons in Title Case. The app uses sentence case throughout, on purpose.
+
+## 10. A richer, animated version
+
+### Prompt
+> The ui is too simple now, make it more proffesional but with animations and motions also. It should attractive in a proffesional way too.
+
+### What I got
+The same warehouse identity, with more depth and one consistent set of motion:
+- a graphite sidebar with a sliding active marker;
+- softly raised panels, and icon chips on the dashboard figures;
+- hazard tape on the low-stock tile;
+- pages that rise in, dashboard figures that count up, chart bars and stock bars that grow;
+- skeleton placeholders instead of spinners;
+- a landing-page ledger that writes itself line by line, followed by a live alert and an activity pill.
+
+### What was wrong, and what I corrected
+- **The landing header overflowed on a phone** (403 px on a 390 px screen) because of the two sign-in buttons. The header "Sign in" is now hidden on phones; the hero has its own.
+- **A low-stock card covered the last ledger line** in the hero. Moved it below the card.
+- **Screenshots of long pages missed scroll-triggered reveals**, so the review script now scrolls through each page before capturing it.
+- **Counting up hides wrong numbers:** figures only count once their real data is in, so the item-page "0 then count up" bug from the previous round stays fixed.
+- **Reduced motion:** every animation respects the setting.

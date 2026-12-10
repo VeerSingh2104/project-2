@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { ChartColumn, Table2 } from 'lucide-react'
+import { ease } from './motionPresets'
 
 // Receipt and issue volume per week, as grouped bars. Two series from the
 // validated reference palette (blue, orange: adjacent CVD ΔE 26.6). Orange is
@@ -161,7 +163,17 @@ export default function WeeklyVolumeChart({ weeks }) {
                     const v = w[s.key]
                     if (!v) return null
                     const x = k === 0 ? mid - gap / 2 - barW : mid + gap / 2
-                    return <path key={s.key} d={barPath(x, y(v), barW, y(0) - y(v))} style={{ fill: s.color }} />
+                    // Bars grow up from the axis, week by week, when the chart appears.
+                    return (
+                      <motion.path
+                        key={s.key}
+                        d={barPath(x, y(v), barW, y(0) - y(v))}
+                        style={{ fill: s.color, transformBox: 'fill-box', transformOrigin: 'bottom' }}
+                        initial={{ scaleY: 0 }}
+                        animate={{ scaleY: 1 }}
+                        transition={{ duration: 0.7, ease, delay: 0.2 + i * 0.05 + k * 0.03 }}
+                      />
+                    )
                   })}
                   {labelled && (
                     <text
@@ -179,9 +191,13 @@ export default function WeeklyVolumeChart({ weeks }) {
           </svg>
 
           {shown && (
-            <div
+            <motion.div
+              key={active}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.15 }}
               role="status"
-              className="pointer-events-none absolute top-2 z-10 w-52 rounded-box border border-base-300 bg-base-100 p-3 text-sm shadow-lg"
+              className="pointer-events-none absolute top-2 z-10 w-52 rounded-box border border-base-300 bg-base-100 p-3 text-sm shadow-lift"
               style={
                 active < weeks.length / 2
                   ? { left: `${((M.left + slot * (active + 1)) / W) * 100}%` }
@@ -199,7 +215,7 @@ export default function WeeklyVolumeChart({ weeks }) {
               <p className="mt-1.5 text-xs text-base-content/60">
                 {plural(shown.receipts, 'receipt')}, {plural(shown.issues, 'issue')}
               </p>
-            </div>
+            </motion.div>
           )}
         </div>
       ) : (
