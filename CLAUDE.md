@@ -21,11 +21,11 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 | Apply migrations by hand | project/server | `npm run db:migrate` (the server also runs them at startup) |
 | Demo data (wipes catalogue and stock) | project/server | `npm run seed:demo -- --reset` |
 | Lint and build the client | project/client | `npm run lint`, `npm run build` |
-| Migrate / seed production | project/server | `npm run prod:migrate`, `npm run prod:seed` (reads `.env`, then `.env.production`, which holds only the prod `DATABASE_URL`) |
+| Migrate / seed production | project/server | `npm run prod:migrate`, `npm run prod:seed -- --reset` (same project as dev, schema `inventory`, via `src/scripts/production.js`) |
 
 ## Deployment
 
-- API on Render (`render.yaml` at the repo root, Singapore, free tier), client on Vercel (`project/client/vercel.json`, root directory `project/client`, `VITE_API_URL` = the Render URL), production DB in its own Supabase project (Singapore).
+- API on Render (`render.yaml` at the repo root, Singapore, free tier), client on Vercel (`project/client/vercel.json`, root directory `project/client`, `VITE_API_URL` = the Render URL), database in the one Supabase project (Sydney, ap-southeast-2: Render has no Sydney region).
 - Render's `CORS_ORIGIN` must list the Vercel URL. `/api/health` is Render's liveness check; `/api/health/db` is for the uptime pinger and keeps the free Supabase project from pausing.
 
 ## Database
@@ -33,7 +33,8 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 - Postgres on Supabase, used as the database only: auth is our own JWT, realtime is our own Socket.IO.
 - Connect through the session pooler (IPv4; supports transactions and LISTEN). Not the transaction pooler.
 - `DATABASE_URL` lives in `project/server/.env`. The user pastes it there; never ask for it in chat, never print it.
-- Tables live in schema `inventory` (`DB_SCHEMA`). Tests drop and rebuild `inventory_test`; `tests/helpers.js` refuses any schema not ending in `_test`.
+- One Supabase project holds everything, one schema per use (`DB_SCHEMA`): `inventory` is the live site, `inventory_dev` is local development (set in `.env`), and tests drop and rebuild `inventory_test` (`tests/helpers.js` refuses any schema not ending in `_test`). Never point local work at `inventory`.
+- The live API and local work share the pooler's ~15 connections: keep local `DB_POOL_MAX` at 3.
 - The schema is hand-written SQL in `src/db/migrations/NNNN_name.sql`. Never edit an applied migration: add the next number. `src/db/schema.js` mirrors it for Drizzle.
 - Rules the database enforces, so don't re-implement or work around them:
   - unique keys;
@@ -50,7 +51,7 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 - Calendar logic (dashboard "today", "this week") uses `env.timeZone` (`APP_TIMEZONE`, default Asia/Kolkata) inside SQL, never the server clock: Render runs in UTC.
 - Quantities are never added across units (box, kg, each…) except where the brief demands one number, and then the UI says so.
 - The free tier allows ~15 pooler connections in total. Don't run the seed and the full test suite at the same time.
-- The dev project is far away, so the full suite takes 10+ minutes. Run single files while working, and the full suite in the background before committing.
+- The project is far away (~300 ms per query from the dev machine) and the link sometimes stalls past the 8 s statement timeout. A seed that dies that way is rerun with `--reset`; never run two seeds at once. The full suite takes 10+ minutes. Run single files while working, and the full suite in the background before committing.
 
 ## Gotchas
 

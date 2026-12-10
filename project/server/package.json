@@ -11,8 +11,8 @@
     "seed:demo": "node --env-file=.env src/scripts/seedDemo.js",
     "test": "node --env-file=.env --test --test-concurrency=1",
     "db:migrate": "node --env-file=.env src/scripts/migrate.js",
-    "prod:migrate": "node --env-file=.env --env-file=.env.production src/scripts/migrate.js",
-    "prod:seed": "node --env-file=.env --env-file=.env.production src/scripts/seedDemo.js"
+    "prod:migrate": "node --env-file=.env --import ./src/scripts/production.js src/scripts/migrate.js",
+    "prod:seed": "node --env-file=.env --import ./src/scripts/production.js src/scripts/seedDemo.js"
   },
   "engines": {
     "node": ">=20"
