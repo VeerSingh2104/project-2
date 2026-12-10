@@ -9,12 +9,7 @@
     <meta name="description" content="Track stock across warehouses, shops and sites, with a ledger nobody can rewrite." />
     <title>Stock Control</title>
     <!-- Apply the saved theme before the first paint (see src/theme.js). -->
-    <script>
-      try {
-        var t = localStorage.getItem('inventory.theme')
-        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t === 'dark' ? 'stock-dark' : 'stock')
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>
