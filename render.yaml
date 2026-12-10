@@ -1,0 +1,36 @@
+# Render Blueprint for the API (Express + Socket.IO). The client is on Vercel.
+# Values marked sync: false are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: inventory-api
+    runtime: node
+    plan: free
+    # Same region as the production Supabase project (ap-southeast-1).
+    region: singapore
+    rootDir: project/server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    # Liveness only; /api/health/db is for the uptime pinger.
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: DB_SCHEMA
+        value: inventory
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      # The Vercel URL of the client, e.g. https://<project>.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
+      # Render sits behind a proxy: rate limits must see the real client IP.
+      - key: TRUST_PROXY
+        value: "1"

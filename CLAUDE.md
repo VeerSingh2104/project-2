@@ -21,6 +21,12 @@ Built one module at a time. After each module: verify, commit, then stop for rev
 | Apply migrations by hand | project/server | `npm run db:migrate` (the server also runs them at startup) |
 | Demo data (wipes catalogue and stock) | project/server | `npm run seed:demo -- --reset` |
 | Lint and build the client | project/client | `npm run lint`, `npm run build` |
+| Migrate / seed production | project/server | `npm run prod:migrate`, `npm run prod:seed` (reads `.env`, then `.env.production`, which holds only the prod `DATABASE_URL`) |
+
+## Deployment
+
+- API on Render (`render.yaml` at the repo root, Singapore, free tier), client on Vercel (`project/client/vercel.json`, root directory `project/client`, `VITE_API_URL` = the Render URL), production DB in its own Supabase project (Singapore).
+- Render's `CORS_ORIGIN` must list the Vercel URL. `/api/health` is Render's liveness check; `/api/health/db` is for the uptime pinger and keeps the free Supabase project from pausing.
 
 ## Database
 

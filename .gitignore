@@ -10,3 +10,6 @@ venv/
 .env.*.local
 *.log
 .DS_Store
+# Any env file holds secrets (.env.production too); only the example is committed.
+.env.*
+!.env.example
