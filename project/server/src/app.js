@@ -19,7 +19,9 @@ export function createApp() {
 
   app.set('trust proxy', env.trustProxy);
   app.use(helmet());
-  app.use(cors({ origin: env.corsOrigins }));
+  // Content-Disposition carries the export's dated filename; cross-origin
+  // (client on another host) the browser hides it unless it is exposed.
+  app.use(cors({ origin: env.corsOrigins, exposedHeaders: ['Content-Disposition'] }));
   app.use(express.json({ limit: '1mb' }));
 
   // Liveness for the host's health check: never touches the database, so a

@@ -18,3 +18,10 @@ test('database check runs a query and answers without a token', async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { ok: true, db: true });
 });
+
+test('an allowed origin may read Content-Disposition (the export filename)', async () => {
+  const origin = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0].trim();
+  const res = await request(app).get('/api/health').set('Origin', origin);
+  assert.equal(res.headers['access-control-allow-origin'], origin);
+  assert.match(res.headers['access-control-expose-headers'] || '', /Content-Disposition/i);
+});
