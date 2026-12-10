@@ -4,7 +4,7 @@ import { useApi } from '../hooks/useApi'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
 import { MapPinned, Plus, Save, ShieldCheck, UserPlus, UserRound } from 'lucide-react'
-import { Badge, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
+import { Badge, BinLabel, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
 
 // Manager-only: people and which locations each staff member is responsible for.
 export default function StaffPage() {
@@ -21,7 +21,7 @@ export default function StaffPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Staff" subtitle="People, roles, and which locations each person works at">
+      <PageHeader title="Staff" subtitle="People, their roles, and the locations each person works at.">
         <Button icon={UserPlus} onClick={() => setCreating(true)}>
           New user
         </Button>
@@ -33,24 +33,28 @@ export default function StaffPage() {
             <td>
               <span className="flex items-center gap-3">
                 <span className="avatar avatar-placeholder">
-                  <span className={`size-8 rounded-full ${u.role === 'manager' ? 'bg-primary text-primary-content' : 'bg-secondary text-secondary-content'}`}>
-                    <UserRound className="size-4" />
+                  <span className={`size-8 rounded-full ${u.role === 'manager' ? 'bg-primary text-primary-content' : 'bg-base-300 text-base-content'}`}>
+                    <UserRound className="size-4" aria-hidden="true" />
                   </span>
                 </span>
                 <span className="font-medium">{u.name}</span>
               </span>
             </td>
-            <td className="text-base-content/70">{u.email}</td>
+            <td className="text-base-content/75">{u.email}</td>
             <td>
               <Badge tone={u.role === 'manager' ? 'primary' : 'slate'} icon={u.role === 'manager' ? ShieldCheck : UserRound}>
-                {u.role}
+                <span className="capitalize">{u.role}</span>
               </Badge>
             </td>
             <td>
               {u.role === 'manager' ? (
-                <span className="text-base-content/40">All locations</span>
+                <span className="text-base-content/60">All locations</span>
               ) : u.assignedLocations.length ? (
-                u.assignedLocations.map((l) => l.code).join(', ')
+                <span className="flex flex-wrap gap-1">
+                  {u.assignedLocations.map((l) => (
+                    <BinLabel key={l.id ?? l.code} code={l.code} />
+                  ))}
+                </span>
               ) : (
                 <span className="text-warning-ink">None, so this person can't record movements</span>
               )}
@@ -108,9 +112,9 @@ function AssignModal({ user, onClose, onSaved }) {
       <ErrorBanner error={error} />
       <div className="max-h-80 space-y-1 overflow-y-auto">
         {(data?.locations || []).map((loc) => (
-          <label key={loc.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-base-200">
+          <label key={loc.id} className="flex cursor-pointer items-center gap-3 rounded-field px-2 py-2 transition-colors hover:bg-base-200">
             <input type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={selected.has(loc.id)} onChange={() => toggle(loc.id)} />
-            <span className="font-mono text-xs text-base-content/60">{loc.code}</span>
+            <BinLabel code={loc.code} />
             {loc.name}
           </label>
         ))}
@@ -148,26 +152,26 @@ function NewUserModal({ onClose, onSaved }) {
       <form onSubmit={handleSubmit} className="space-y-3">
         <ErrorBanner error={error} />
         <Field label="Name" error={fieldError('name')}>
-          <Input required value={form.name} onChange={set('name')} />
+          <Input required value={form.name} onChange={set('name')} autoComplete="off" />
         </Field>
         <Field label="Email" error={fieldError('email')}>
-          <Input type="email" required value={form.email} onChange={set('email')} />
+          <Input type="email" required value={form.email} onChange={set('email')} autoComplete="off" spellCheck={false} />
         </Field>
         <Field label="Role">
           <Select value={form.role} onChange={set('role')}>
-            <option value="staff">staff</option>
-            <option value="manager">manager</option>
+            <option value="staff">Staff</option>
+            <option value="manager">Manager</option>
           </Select>
         </Field>
         <Field label="Initial password (min 8 characters)" error={fieldError('password')}>
-          <Input type="password" required minLength={8} value={form.password} onChange={set('password')} />
+          <Input type="password" required minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" />
         </Field>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" icon={Plus}>
-            Create
+            Create user
           </Button>
         </div>
       </form>

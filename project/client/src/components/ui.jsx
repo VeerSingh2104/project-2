@@ -1,5 +1,7 @@
 // Shared UI primitives built on DaisyUI component classes and lucide icons,
 // so every page shares one look and the theme lives in index.css.
+// Motion here only answers what the person did (a dialog opening, an error
+// appearing); nothing animates just because a page loaded.
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -9,7 +11,7 @@ import { ease } from './motionPresets'
 
 const buttonStyles = {
   primary: 'btn-primary',
-  secondary: 'btn-outline border-base-300 bg-base-100 hover:bg-base-200 hover:border-base-300',
+  secondary: 'btn-outline border-base-300 bg-base-100 text-base-content hover:border-base-content/40 hover:bg-base-100',
   ghost: 'btn-ghost',
   danger: 'btn-outline btn-error',
 }
@@ -20,9 +22,9 @@ export function Button({ variant = 'primary', size = 'sm', icon: Icon, loading, 
       type="button"
       {...props}
       disabled={disabled || loading}
-      className={`btn btn-${size} ${buttonStyles[variant]} ${className}`}
+      className={`btn btn-${size} font-semibold shadow-none ${buttonStyles[variant]} ${className}`}
     >
-      {loading ? <span className="loading loading-spinner loading-xs" /> : Icon && <Icon className="size-4" />}
+      {loading ? <span className="loading loading-spinner loading-xs" /> : Icon && <Icon className="size-4" aria-hidden="true" />}
       {children}
     </button>
   )
@@ -31,9 +33,9 @@ export function Button({ variant = 'primary', size = 'sm', icon: Icon, loading, 
 export function Field({ label, error, hint, children }) {
   return (
     <label className="fieldset w-full py-0">
-      <span className="fieldset-legend pb-1 pt-0 text-sm font-medium">{label}</span>
+      <span className="fieldset-legend pt-0 pb-1 text-sm font-medium">{label}</span>
       {children}
-      {error ? <span className="label text-error">{error}</span> : hint && <span className="label">{hint}</span>}
+      {error ? <span className="label text-error">{error}</span> : hint && <span className="label text-base-content/60">{hint}</span>}
     </label>
   )
 }
@@ -61,13 +63,12 @@ export function ErrorBanner({ error }) {
         <motion.div
           role="alert"
           className="alert alert-error alert-soft overflow-hidden text-sm"
-          initial={{ opacity: 0, height: 0, x: 0 }}
-          // A small shake draws the eye to a new error.
-          animate={{ opacity: 1, height: 'auto', x: [0, -6, 6, -4, 4, 0] }}
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          transition={{ duration: 0.35, ease }}
+          transition={{ duration: 0.2, ease }}
         >
-          <CircleAlert className="size-5" />
+          <CircleAlert className="size-5" aria-hidden="true" />
           <span>{error.message || String(error)}</span>
         </motion.div>
       )}
@@ -77,40 +78,44 @@ export function ErrorBanner({ error }) {
 
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-base-content/60">{subtitle}</p>}
+    <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="font-display text-3xl sm:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-1.5 max-w-prose text-pretty text-base-content/65">{subtitle}</p>}
       </div>
-      <div className="flex gap-2">{children}</div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   )
 }
 
-export function Card({ title, icon: Icon, actions, className = '', children }) {
+// A flat panel on the concrete. `icon` is accepted for older callers but not
+// drawn: section titles carry the meaning on their own.
+// eslint-disable-next-line no-unused-vars
+export function Card({ title, icon, actions, className = '', children }) {
   return (
-    <motion.section
-      layout="position"
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease }}
-      className={`card border border-base-300 bg-base-100 shadow-sm transition-shadow hover:shadow-md ${className}`}
-    >
-      <div className="card-body gap-4 p-5">
+    <section className={`rounded-box border border-base-300 bg-base-100 ${className}`}>
+      <div className="flex flex-col gap-4 p-5">
         {(title || actions) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {title && (
-              <h2 className="card-title text-base">
-                {Icon && <Icon className="size-5 text-primary" />}
-                {title}
-              </h2>
-            )}
+            {title && <h2 className="font-display text-xl">{title}</h2>}
             {actions}
           </div>
         )}
         {children}
       </div>
-    </motion.section>
+    </section>
+  )
+}
+
+// A location code as it would be printed on a rack: a small graphite label.
+export function BinLabel({ code, className = '' }) {
+  return (
+    <span
+      translate="no"
+      className={`font-code inline-flex shrink-0 items-center rounded-[3px] bg-primary px-1.5 py-[3px] text-xs leading-none text-primary-content ${className}`}
+    >
+      {code}
+    </span>
   )
 }
 
@@ -122,38 +127,31 @@ export function Modal({ title, onClose, children }) {
   }, [onClose])
 
   // Rendered on <body> through a portal: an ancestor with a CSS transform or
-  // filter (like the page transition wrapper) would otherwise trap
-  // position:fixed and clip the dialog to that ancestor.
+  // filter would otherwise trap position:fixed and clip the dialog.
   // Callers render it inside <AnimatePresence> so the exit animation plays.
   return createPortal(
-    <div className="modal modal-open modal-bottom bg-transparent sm:modal-middle" role="dialog" aria-label={title}>
+    <div className="modal modal-open modal-bottom bg-transparent sm:modal-middle" role="dialog" aria-modal="true" aria-label={title}>
       <motion.div
-        className="modal-backdrop bg-neutral/40 backdrop-blur-sm"
+        className="modal-backdrop bg-neutral/50"
         onMouseDown={onClose}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: 0.15 }}
       />
       <motion.div
         // transition-none: DaisyUI's own CSS transition would fight Motion's frames.
-        className="modal-box relative z-10 max-w-lg transition-none"
-        initial={{ opacity: 0, scale: 0.92, y: 24 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+        className="modal-box relative z-10 max-w-lg overscroll-contain border border-base-300 shadow-xl transition-none"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 8 }}
+        transition={{ duration: 0.18, ease }}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <motion.button
-            onClick={onClose}
-            aria-label="Close"
-            className="btn btn-circle btn-ghost btn-sm"
-            whileHover={{ rotate: 90 }}
-            transition={{ duration: 0.2 }}
-          >
-            <X className="size-4" />
-          </motion.button>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="font-display text-2xl">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className="btn btn-square btn-ghost btn-sm">
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
         {children}
       </motion.div>
@@ -162,52 +160,50 @@ export function Modal({ title, onClose, children }) {
   )
 }
 
+// Soft tints, except caution: low stock is a solid safety-yellow tag with
+// graphite text, like the floor markings it borrows from. A soft yellow
+// tint would be unreadable on white.
 const badgeTones = {
-  slate: 'badge-neutral',
+  slate: 'badge-soft badge-neutral',
   amber: 'badge-warning',
-  red: 'badge-error',
-  green: 'badge-success',
-  blue: 'badge-info',
+  red: 'badge-soft badge-error',
+  green: 'badge-soft badge-success',
+  blue: 'badge-soft badge-info',
   primary: 'badge-primary',
 }
 
 export function Badge({ children, tone = 'slate', icon: Icon }) {
   return (
-    <span className={`badge badge-soft badge-sm font-medium ${badgeTones[tone]}`}>
-      {Icon && <Icon className="size-3" />}
+    <span className={`badge badge-sm gap-1 font-medium ${badgeTones[tone]}`}>
+      {Icon && <Icon className="size-3" aria-hidden="true" />}
       {children}
     </span>
   )
 }
 
 export function Table({ head, children, empty }) {
-  // AutoAnimate slides rows into their new places when the list is sorted,
-  // filtered or a row is added/removed.
-  const [bodyRef] = useAutoAnimate({ duration: 250 })
+  // Rows slide into their new places when the person sorts, filters, or a
+  // row is added or removed: motion that shows what their action changed.
+  const [bodyRef] = useAutoAnimate({ duration: 200 })
   return (
-    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm">
+    <div className="overflow-x-auto rounded-box border border-base-300 bg-base-100">
       <table className="table">
-        <thead className="bg-base-200/60 text-xs uppercase tracking-wide text-base-content/60">
+        <thead className="border-b border-base-300 text-[0.8125rem] font-medium text-base-content/60">
           <tr>
             {head.map((h, i) => (
-              <th key={`${h}-${i}`}>{h}</th>
+              <th key={`${h}-${i}`} className="font-medium">
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody ref={bodyRef}>{children}</tbody>
       </table>
       {empty && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.35, ease }}
-          className="flex flex-col items-center gap-2 px-4 py-10 text-sm text-base-content/50"
-        >
-          <motion.span animate={{ y: [0, -4, 0] }} transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}>
-            <Inbox className="size-8" />
-          </motion.span>
+        <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-base-content/60">
+          <Inbox className="size-7 text-base-content/40" aria-hidden="true" />
           {empty}
-        </motion.div>
+        </div>
       )}
     </div>
   )
@@ -215,8 +211,8 @@ export function Table({ head, children, empty }) {
 
 export function Loading({ label = 'Loading…' }) {
   return (
-    <div className="flex items-center gap-2 py-6 text-sm text-base-content/60">
-      <span className="loading loading-spinner loading-sm text-primary" />
+    <div className="flex items-center gap-2 py-6 text-sm text-base-content/60" role="status">
+      <span className="loading loading-spinner loading-sm" aria-hidden="true" />
       {label}
     </div>
   )
@@ -228,9 +224,9 @@ export function Pagination({ data, onPage, noun = 'item' }) {
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1
   const last = Math.min(page * pageSize, total)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/60">
-      <span>
-        {total === 0 ? 'No matches' : `Showing ${first}–${last} of ${total} ${noun}${total === 1 ? '' : 's'}`}
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-content/65">
+      <span className="num">
+        {total === 0 ? 'No matches' : `${first}–${last} of ${total} ${noun}${total === 1 ? '' : 's'}`}
       </span>
       <div className="join">
         <Button
@@ -241,7 +237,7 @@ export function Pagination({ data, onPage, noun = 'item' }) {
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
         />
-        <span className="join-item btn btn-sm pointer-events-none border-base-300 bg-base-100 font-normal">
+        <span className="join-item btn btn-sm num pointer-events-none border-base-300 bg-base-100 font-normal">
           Page {Math.min(page, totalPages)} of {totalPages}
         </span>
         <Button

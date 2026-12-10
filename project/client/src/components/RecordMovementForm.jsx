@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { toast } from 'sonner'
-import { motion } from 'motion/react'
 import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, Check, SlidersHorizontal } from 'lucide-react'
 import { Button, ErrorBanner, Field, Input, Select } from './ui'
 
@@ -89,17 +88,10 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
               role="radio"
               aria-checked={form.kind === k}
               onClick={() => setForm((prev) => ({ ...prev, kind: k }))}
-              className={`tab relative gap-2 transition-colors ${form.kind === k ? 'text-primary-content' : ''}`}
+              className={`tab gap-2 ${form.kind === k ? 'tab-active' : ''}`}
             >
-              {form.kind === k && (
-                <motion.span
-                  layoutId="movement-kind-pill"
-                  className="absolute inset-0 rounded-field bg-primary shadow-md shadow-primary/30"
-                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-                />
-              )}
-              <Icon className="relative size-4" />
-              <span className="relative">{KIND_LABELS[k]}</span>
+              <Icon className="size-4" aria-hidden="true" />
+              {KIND_LABELS[k]}
             </button>
           )
         })}
@@ -114,7 +106,7 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
           <Select required value={form.location} onChange={set('location')}>
             {actable.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.code} · {l.name}
+                {l.code} ({l.name})
               </option>
             ))}
           </Select>
@@ -128,7 +120,7 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
                 .filter((l) => l.id !== form.location)
                 .map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.code} · {l.name}
+                    {l.code} ({l.name})
                   </option>
                 ))}
             </Select>
@@ -139,22 +131,23 @@ export default function RecordMovementForm({ item, locations, stock, onRecorded 
           <Input
             type="number"
             step="1"
+            inputMode="numeric"
             min={isAdjustment ? undefined : 1}
             required
             value={form.quantity}
             onChange={set('quantity')}
-            placeholder={isAdjustment ? 'e.g. -3' : ''}
+            placeholder={isAdjustment ? 'e.g. -3…' : ''}
           />
         </Field>
       </div>
 
       {isAdjustment && (
         <Field label="Reason (required)" error={fieldError('reason')}>
-          <Input required value={form.reason} onChange={set('reason')} placeholder="e.g. Damaged in storage, recount" />
+          <Input required value={form.reason} onChange={set('reason')} placeholder="e.g. Damaged in storage, recount…" autoComplete="off" />
         </Field>
       )}
       <Field label="Note (optional)" error={fieldError('note')}>
-        <Input value={form.note} onChange={set('note')} placeholder="e.g. PO or order reference" />
+        <Input value={form.note} onChange={set('note')} placeholder="e.g. PO or order reference…" autoComplete="off" />
       </Field>
 
       <div className="flex justify-end">

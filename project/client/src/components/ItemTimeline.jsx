@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
-import { Archive, ArchiveRestore, ArrowRight, History, Lock, MessageSquare, Pencil, Send, Sparkles } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowRight, Lock, MessageSquare, Pencil, Plus, Send } from 'lucide-react'
 import { api } from '../api/client'
 import { useApi } from '../hooks/useApi'
 import { Card, ErrorBanner, Loading } from './ui'
 
 const NOTE_MAX = 1000
 
+// Markers are neutral: the verb says what happened. Only notes, the one
+// thing people write by hand, get the solid graphite marker.
 const TYPES = {
-  created: { icon: Sparkles, tone: 'bg-primary text-primary-content', verb: 'created this item' },
-  updated: { icon: Pencil, tone: 'bg-info text-info-content', verb: 'edited' },
-  archived: { icon: Archive, tone: 'bg-warning text-warning-content', verb: 'archived this item' },
-  restored: { icon: ArchiveRestore, tone: 'bg-success text-success-content', verb: 'restored this item' },
-  note: { icon: MessageSquare, tone: 'bg-secondary text-secondary-content', verb: 'left a note' },
+  created: { icon: Plus, tone: 'bg-base-100 text-base-content border border-base-300', verb: 'created this item' },
+  updated: { icon: Pencil, tone: 'bg-base-100 text-base-content border border-base-300', verb: 'edited' },
+  archived: { icon: Archive, tone: 'bg-base-100 text-base-content border border-base-300', verb: 'archived this item' },
+  restored: { icon: ArchiveRestore, tone: 'bg-base-100 text-base-content border border-base-300', verb: 'restored this item' },
+  note: { icon: MessageSquare, tone: 'bg-primary text-primary-content', verb: 'left a note' },
 }
 
 const FIELD_LABELS = {
@@ -47,11 +49,10 @@ export default function ItemTimeline({ itemId }) {
 
   return (
     <Card
-      title="History & notes"
-      icon={History}
+      title="History and notes"
       actions={
-        <span className="flex items-center gap-1.5 text-xs text-base-content/50" title="Entries can't be edited or deleted, by anyone">
-          <Lock className="size-3.5" />
+        <span className="flex items-center gap-1.5 text-xs text-base-content/60" title="Entries can't be edited or deleted, by anyone">
+          <Lock className="size-3.5" aria-hidden="true" />
           Permanent record
         </span>
       }
@@ -65,40 +66,35 @@ export default function ItemTimeline({ itemId }) {
               key={f.key}
               role="tab"
               aria-selected={filter === f.key}
-              className={`tab relative ${filter === f.key ? 'text-primary-content' : ''}`}
+              className={`tab ${filter === f.key ? 'tab-active' : ''}`}
               onClick={() => setFilter(f.key)}
             >
-              {filter === f.key && (
-                <motion.span
-                  layoutId={`timeline-filter-${itemId}`}
-                  className="absolute inset-0 rounded-field bg-primary"
-                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-                />
-              )}
-              <span className="relative">
-                {f.label}
-                {f.key === 'notes' && noteCount > 0 && ` (${noteCount})`}
-              </span>
+              {f.label}
+              {f.key === 'notes' && noteCount > 0 && <span className="num ml-1">({noteCount})</span>}
             </button>
           ))}
         </div>
-        <span className="text-xs text-base-content/50">
-          {events.length} entr{events.length === 1 ? 'y' : 'ies'}
-        </span>
+        {data && (
+          <span className="num text-xs text-base-content/60">
+            {events.length} entr{events.length === 1 ? 'y' : 'ies'}
+          </span>
+        )}
       </div>
 
       <ErrorBanner error={error} />
       {loading && !data ? (
         <Loading />
       ) : visible.length === 0 ? (
-        <p className="py-6 text-center text-sm text-base-content/50">
+        <p className="py-6 text-center text-sm text-base-content/60">
           {filter === 'notes' ? 'No notes yet. Add the first one above.' : 'Nothing here yet.'}
         </p>
       ) : (
-        <ol className="relative ml-4 border-l-2 border-base-300 pl-6">
+        <ol className="relative ml-4 border-l border-base-300 pl-6">
+          {/* initial={false}: what's already there just shows; only an entry
+              that arrives while you watch (your note, someone's edit) fades in. */}
           <AnimatePresence initial={false}>
-            {visible.map((e, i) => (
-              <TimelineEntry key={e.id} event={e} delay={data && i < 12 ? i * 0.04 : 0} />
+            {visible.map((e) => (
+              <TimelineEntry key={e.id} event={e} />
             ))}
           </AnimatePresence>
         </ol>
@@ -107,46 +103,45 @@ export default function ItemTimeline({ itemId }) {
   )
 }
 
-function TimelineEntry({ event, delay }) {
+function TimelineEntry({ event }) {
   const { icon: Icon, tone, verb } = TYPES[event.type] || TYPES.updated
   const changed = event.changes?.length
   return (
     <motion.li
-      layout
-      initial={{ opacity: 0, x: -12 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.35, delay }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
       className="relative pb-6 last:pb-1"
     >
-      <span className={`absolute top-0 -left-[2.4rem] grid size-8 place-items-center rounded-full shadow ring-4 ring-base-100 ${tone}`}>
-        <Icon className="size-4" />
+      <span className={`absolute top-0 -left-[2.4rem] grid size-7 place-items-center rounded-full ring-4 ring-base-100 ${tone}`}>
+        <Icon className="size-3.5" aria-hidden="true" />
       </span>
 
       <p className="text-sm">
         <span className="font-semibold">{event.actor?.name ?? 'Unknown user'}</span>{' '}
-        {event.actor?.role && <span className="badge badge-ghost badge-xs mr-1 align-middle capitalize">{event.actor.role}</span>}
+        {event.actor?.role && <span className="mr-1 text-base-content/60 capitalize">({event.actor.role})</span>}
         <span className="text-base-content/70">
           {verb}
           {event.type === 'updated' && ` ${changed} field${changed === 1 ? '' : 's'}`}
         </span>
       </p>
-      <time className="text-xs text-base-content/50" dateTime={event.at}>
+      <time className="num text-xs text-base-content/60" dateTime={event.at}>
         {when.format(new Date(event.at))}
       </time>
 
       {event.type === 'updated' && (
-        <ul className="mt-2 space-y-1.5 rounded-box border border-base-300 bg-base-200/40 p-3 text-sm">
+        <ul className="mt-2 space-y-1.5 rounded-box bg-base-200 p-3 text-sm">
           {event.changes.map((c) => (
             <li key={c.field} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="w-28 shrink-0 text-xs font-medium tracking-wide text-base-content/60 uppercase">
+              <span className="w-28 shrink-0 text-base-content/65">
                 {FIELD_LABELS[c.field] || c.field}
               </span>
-              <span className="max-w-full truncate rounded bg-error/10 px-1.5 text-error line-through decoration-error/40" title={show(c.from)}>
+              <span className="max-w-full truncate text-base-content/60 line-through decoration-base-content/40" title={show(c.from)}>
                 {show(c.from)}
               </span>
-              <ArrowRight className="size-3.5 shrink-0 self-center text-base-content/40" />
-              <span className="max-w-full truncate rounded bg-success/10 px-1.5 font-medium text-success" title={show(c.to)}>
+              <ArrowRight className="size-3.5 shrink-0 self-center text-base-content/50" aria-label="changed to" />
+              <span className="max-w-full truncate font-semibold" title={show(c.to)}>
                 {show(c.to)}
               </span>
             </li>
@@ -155,7 +150,7 @@ function TimelineEntry({ event, delay }) {
       )}
 
       {event.type === 'note' && (
-        <blockquote className="mt-2 rounded-box rounded-tl-none border border-secondary/20 bg-secondary/5 px-4 py-3 text-sm whitespace-pre-wrap">
+        <blockquote className="mt-2 max-w-prose border-l-2 border-base-content/30 py-1 pl-3 text-sm whitespace-pre-wrap">
           {event.note}
         </blockquote>
       )}
@@ -200,15 +195,15 @@ function NoteComposer({ itemId, onAdded }) {
         aria-label="New note"
         className="textarea w-full"
       />
-      <div className="flex items-center justify-between gap-2 text-xs text-base-content/50">
+      <div className="flex items-center justify-between gap-2 text-xs text-base-content/60">
         <span>
           Notes are permanent and can't be edited or deleted.{' '}
-          <span className={text.length > NOTE_MAX * 0.9 ? 'text-warning-ink' : ''}>
+          <span className={`num ${text.length > NOTE_MAX * 0.9 ? 'text-warning-ink' : ''}`}>
             {text.length}/{NOTE_MAX}
           </span>
         </span>
-        <button type="submit" disabled={!trimmed || saving} className="btn btn-primary btn-sm">
-          {saving ? <span className="loading loading-spinner loading-xs" /> : <Send className="size-4" />}
+        <button type="submit" disabled={!trimmed || saving} className="btn btn-primary btn-sm shadow-none">
+          {saving ? <span className="loading loading-spinner loading-xs" /> : <Send className="size-4" aria-hidden="true" />}
           Add note
         </button>
       </div>

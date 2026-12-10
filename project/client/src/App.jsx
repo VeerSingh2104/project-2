@@ -23,7 +23,12 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AuthProvider>
-        <Toaster position="top-right" richColors closeButton theme={resolved} />
+        <Toaster
+          position="top-right"
+          closeButton
+          theme={resolved}
+          toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 'var(--radius-box)' } }}
+        />
         <BrowserRouter>
           <RealtimeProvider>
             <Routes>

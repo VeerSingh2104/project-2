@@ -80,7 +80,7 @@ export default function WeeklyVolumeChart({ weeks }) {
             <li key={s.key} className="flex items-center gap-2">
               <span className="size-3 rounded-sm" style={{ background: s.color }} aria-hidden />
               <span>{s.label}</span>
-              <span className="text-base-content/60">{num.format(totals[s.key])} in 8 weeks</span>
+              <span className="num text-base-content/65">{num.format(totals[s.key])} in 8 weeks</span>
             </li>
           ))}
         </ul>
@@ -91,7 +91,7 @@ export default function WeeklyVolumeChart({ weeks }) {
             className={`btn join-item btn-xs ${view === 'chart' ? 'btn-active' : 'btn-ghost'}`}
             onClick={() => setView('chart')}
           >
-            <ChartColumn className="size-3.5" /> Chart
+            <ChartColumn className="size-3.5" aria-hidden="true" /> Chart
           </button>
           <button
             role="tab"
@@ -99,7 +99,7 @@ export default function WeeklyVolumeChart({ weeks }) {
             className={`btn join-item btn-xs ${view === 'table' ? 'btn-active' : 'btn-ghost'}`}
             onClick={() => setView('table')}
           >
-            <Table2 className="size-3.5" /> Table
+            <Table2 className="size-3.5" aria-hidden="true" /> Table
           </button>
         </div>
       </div>
@@ -145,7 +145,9 @@ export default function WeeklyVolumeChart({ weeks }) {
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                   onBlur={() => setActive(null)}
-                  className="outline-none"
+                  // The focus ring is drawn on the week's rectangle (index.css),
+                  // since an outline on an SVG <g> isn't drawn reliably.
+                  className="chart-week outline-none"
                 >
                   {/* The hit target is the whole week, not just the bars. */}
                   <rect
@@ -191,7 +193,7 @@ export default function WeeklyVolumeChart({ weeks }) {
                 <p key={s.key} className="flex items-center gap-2">
                   <span className="size-2.5 rounded-sm" style={{ background: s.color }} aria-hidden />
                   <span className="flex-1">{s.label}</span>
-                  <span className="font-semibold tabular-nums">{num.format(shown[s.key])}</span>
+                  <span className="font-semibold num">{num.format(shown[s.key])}</span>
                 </p>
               ))}
               <p className="mt-1.5 text-xs text-base-content/60">
@@ -216,10 +218,10 @@ export default function WeeklyVolumeChart({ weeks }) {
               {[...weeks].reverse().map((w) => (
                 <tr key={w.weekStart}>
                   <td>{weekRange(w.weekStart)}</td>
-                  <td className="text-right tabular-nums">{num.format(w.received)}</td>
-                  <td className="text-right tabular-nums text-base-content/60">{num.format(w.receipts)}</td>
-                  <td className="text-right tabular-nums">{num.format(w.issued)}</td>
-                  <td className="text-right tabular-nums text-base-content/60">{num.format(w.issues)}</td>
+                  <td className="text-right num">{num.format(w.received)}</td>
+                  <td className="text-right num text-base-content/60">{num.format(w.receipts)}</td>
+                  <td className="text-right num">{num.format(w.issued)}</td>
+                  <td className="text-right num text-base-content/60">{num.format(w.issues)}</td>
                 </tr>
               ))}
             </tbody>

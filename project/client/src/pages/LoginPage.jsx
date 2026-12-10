@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { motion } from 'motion/react'
-import { LogIn, Mail } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import AuthShell from '../components/AuthShell'
 import PasswordInput from '../components/PasswordInput'
-import { ErrorBanner } from '../components/ui'
+import { Button, ErrorBanner, Field, Input } from '../components/ui'
 
 export default function LoginPage() {
   const { user, login } = useAuth()
@@ -36,47 +34,41 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to your account to continue"
+      title="Sign in"
+      subtitle="Record stock and see what is running low."
       footer={
         <>
-          New here?{' '}
-          <Link to="/signup" className="link link-primary font-medium">
-            Create an account
+          No account yet?{' '}
+          <Link to="/signup" className="link font-medium">
+            Create one
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <ErrorBanner error={error} />
-        <label className="input w-full">
-          <Mail className="size-4 opacity-50" />
-          <input
+        <Field label="Email">
+          <Input
             type="email"
+            name="email"
             required
             autoComplete="email"
-            placeholder="Email"
-            aria-label="Email"
+            spellCheck={false}
+            placeholder="name@company.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-        </label>
+        </Field>
         <PasswordInput
           required
+          name="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <motion.button
-          type="submit"
-          disabled={submitting}
-          className="btn btn-primary mt-2 w-full shadow-lg shadow-primary/30"
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.97 }}
-        >
-          {submitting ? <span className="loading loading-spinner loading-sm" /> : <LogIn className="size-4" />}
+        <Button type="submit" size="md" loading={submitting} className="mt-2 w-full">
           {submitting ? 'Signing in…' : 'Sign in'}
-        </motion.button>
+        </Button>
       </form>
     </AuthShell>
   )

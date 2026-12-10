@@ -5,7 +5,7 @@ import { Save } from 'lucide-react'
 import { Button, ErrorBanner, Field, Input, Modal, Select, TextArea } from './ui'
 
 // Mirrors the server's list; the server is the one that enforces it.
-const UNITS =['each', 'box', 'pack', 'pair', 'kg', 'g', 'l', 'ml', 'm']
+const UNITS = ['each', 'box', 'pack', 'pair', 'kg', 'g', 'l', 'ml', 'm']
 
 // Create (no `item`) or edit (with `item`). SKU is only editable on create,
 // matching the server rule that SKUs are immutable.
@@ -54,16 +54,24 @@ export default function ItemFormModal({ item, onClose, onSaved }) {
         <ErrorBanner error={error} />
         {!isEdit && (
           <Field label="SKU" error={fieldError('sku')}>
-            <Input required value={form.sku} onChange={set('sku')} placeholder="e.g. SCR-4X40" />
+            <Input
+              required
+              value={form.sku}
+              onChange={set('sku')}
+              placeholder="e.g. SCR-4X40…"
+              autoComplete="off"
+              spellCheck={false}
+              className="font-code"
+            />
           </Field>
         )}
         <Field label="Name" error={fieldError('name')}>
-          <Input required value={form.name} onChange={set('name')} />
+          <Input required value={form.name} onChange={set('name')} autoComplete="off" />
         </Field>
         <Field label="Description" error={fieldError('description')}>
           <TextArea value={form.description} onChange={set('description')} />
         </Field>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Category" error={fieldError('category')}>
             <Select required value={form.category} onChange={set('category')}>
               <option value="">Choose…</option>
@@ -82,7 +90,7 @@ export default function ItemFormModal({ item, onClose, onSaved }) {
             </Select>
           </Field>
           <Field label="Reorder level" error={fieldError('reorderLevel')}>
-            <Input type="number" min="0" step="1" required value={form.reorderLevel} onChange={set('reorderLevel')} />
+            <Input type="number" inputMode="numeric" min="0" step="1" required value={form.reorderLevel} onChange={set('reorderLevel')} />
           </Field>
         </div>
         {data && categories.length === 0 && (

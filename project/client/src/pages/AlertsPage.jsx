@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { motion } from 'motion/react'
 import { toast } from 'sonner'
 import { BellOff, BellRing, Info, PackageX, TriangleAlert } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
-import { Badge, Button, ErrorBanner, PageHeader, Pagination, Table } from '../components/ui'
+import { Badge, Button, ErrorBanner, Loading, PageHeader, Pagination, Table } from '../components/ui'
 
 const TABS = [
   { key: 'active', label: 'Active', icon: TriangleAlert },
@@ -74,26 +73,17 @@ export default function AlertsPage() {
               key={t.key}
               role="tab"
               aria-selected={status === t.key}
-              className={`tab relative gap-1.5 ${status === t.key ? 'text-primary-content' : ''}`}
+              className={`tab gap-1.5 ${status === t.key ? 'tab-active' : ''}`}
               onClick={() => go({ status: t.key })}
             >
-              {status === t.key && (
-                <motion.span
-                  layoutId="alerts-tab"
-                  className="absolute inset-0 rounded-field bg-primary"
-                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-                />
-              )}
-              <t.icon className="relative size-3.5" />
-              <span className="relative">
-                {t.label}
-                {counts && <span className="num"> ({counts[t.key]})</span>}
-              </span>
+              <t.icon className="size-3.5" aria-hidden="true" />
+              {t.label}
+              {counts && <span className="num">({counts[t.key]})</span>}
             </button>
           ))}
         </div>
-        <p className="flex items-center gap-1.5 text-xs text-base-content/55">
-          <Info className="size-3.5 shrink-0" />
+        <p className="flex max-w-prose items-center gap-1.5 text-sm text-base-content/65">
+          <Info className="size-3.5 shrink-0" aria-hidden="true" />
           {status === 'dismissed'
             ? 'A dismissed alert comes back by itself once stock rises above the reorder level and then falls back.'
             : isManager
@@ -126,7 +116,7 @@ export default function AlertsPage() {
           />
         ))}
       </Table>
-      {loading && !data && <p className="text-center text-sm text-base-content/50">Loading…</p>}
+      {loading && !data && <Loading label="Loading alerts…" />}
 
       {data && data.totalPages > 1 && <Pagination data={data} noun="alert" onPage={(p) => go({ status, page: String(p) })} />}
     </div>
@@ -145,14 +135,14 @@ function AlertRow({ alert, status, isManager, busy, onDismiss, onReopen }) {
         <Link to={`/items/${item.id}`} className="link-hover font-medium">
           {item.name}
         </Link>
-        <div className="font-mono text-xs text-base-content/50">{item.sku}</div>
+        <div className="font-code text-xs text-base-content/60">{item.sku}</div>
       </td>
-      <td className="text-sm">{item.category?.name ?? '—'}</td>
+      <td className="text-sm text-base-content/75">{item.category?.name ?? '—'}</td>
       <td className="min-w-44">
         <div className="flex items-baseline gap-1.5">
           <span className={`num font-semibold ${out ? 'text-error' : 'text-warning-ink'}`}>{onHand}</span>
-          <span className="text-xs text-base-content/50">
-            / {reorderLevel} {item.unit}
+          <span className="num text-xs text-base-content/60">
+            of {reorderLevel} {item.unit}
           </span>
           {out && (
             <Badge tone="red" icon={PackageX}>
@@ -160,21 +150,23 @@ function AlertRow({ alert, status, isManager, busy, onDismiss, onReopen }) {
             </Badge>
           )}
         </div>
-        <progress
-          className={`progress mt-1 h-1.5 w-full ${out ? 'progress-error' : 'progress-warning'}`}
-          value={fill}
-          max="100"
+        {/* How much of the reorder level is still on the shelf. */}
+        <div
+          className="mt-1.5 h-1.5 w-full bg-base-300"
+          role="img"
           aria-label={`${onHand} of reorder level ${reorderLevel}`}
-        />
+        >
+          <div className={`h-full ${out ? 'bg-error' : 'bg-warning'}`} style={{ width: `${fill}%` }} />
+        </div>
       </td>
       <td className="text-sm">
         <span className="num font-medium">+{shortfall}</span>{' '}
-        <span className="text-xs text-base-content/50">to clear</span>
+        <span className="text-xs text-base-content/60">to clear</span>
       </td>
       {status === 'dismissed' && (
-        <td className="text-xs text-base-content/60">
+        <td className="text-xs text-base-content/70">
           {dismissed?.by?.name ?? 'Unknown'}
-          <div className="text-base-content/45">{dismissed && when.format(new Date(dismissed.at))}</div>
+          <div className="num text-base-content/60">{dismissed && when.format(new Date(dismissed.at))}</div>
         </td>
       )}
       {isManager && (

@@ -64,10 +64,11 @@ export default function ItemsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Items" subtitle="Every item, with stock summed live from the ledger">
-        <Button variant="secondary" icon={FileSpreadsheet} onClick={() => navigate('/data')}>
-          Import / export
-        </Button>
+      <PageHeader title="Items" subtitle="On hand is the total across every location, counted from the ledger.">
+        <Link to="/data" className="btn btn-sm btn-outline border-base-300 bg-base-100 font-semibold text-base-content shadow-none hover:border-base-content/40 hover:bg-base-100">
+          <FileSpreadsheet className="size-4" aria-hidden="true" />
+          Import and export
+        </Link>
         {isManager && (
           <Button icon={Plus} onClick={() => setCreating(true)}>
             New item
@@ -75,14 +76,17 @@ export default function ItemsPage() {
         )}
       </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-100 p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-100 p-3">
         <label className="input input-sm w-60">
-          <Search className="size-4 opacity-50" />
+          <Search className="size-4 opacity-60" aria-hidden="true" />
           <input
             type="search"
+            name="q"
+            autoComplete="off"
+            spellCheck={false}
             value={searchText}
             onChange={onSearchChange}
-            placeholder="Search name or SKU"
+            placeholder="Search name or SKU…"
             aria-label="Search name or SKU"
           />
         </label>
@@ -110,7 +114,7 @@ export default function ItemsPage() {
         <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="toggle toggle-sm toggle-error"
+            className="toggle toggle-sm"
             checked={get('lowStock') === 'true'}
             onChange={(e) => update({ lowStock: String(e.target.checked) })}
           />
@@ -124,9 +128,9 @@ export default function ItemsPage() {
             onChange={(e) => update({ sort: e.target.value })}
             className={`${filterClass} join-item`}
           >
-            <option value="name">Sort: name</option>
-            <option value="onHand">Sort: on hand</option>
-            <option value="reorderLevel">Sort: reorder level</option>
+            <option value="name">Sort by name</option>
+            <option value="onHand">Sort by on hand</option>
+            <option value="reorderLevel">Sort by reorder level</option>
           </select>
           <Button
             variant="secondary"
@@ -167,7 +171,7 @@ export default function ItemsPage() {
                 <Link
                   to={`/items/${item.id}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="badge badge-ghost font-mono text-xs hover:badge-primary"
+                  className="font-code text-sm whitespace-nowrap underline-offset-2 hover:underline"
                 >
                   {item.sku}
                 </Link>
@@ -178,22 +182,22 @@ export default function ItemsPage() {
                 {locationFilter ? (
                   <>
                     <span className="font-semibold">{item.locationOnHand}</span>{' '}
-                    <span className="text-xs text-base-content/40">of {item.onHand}</span>
+                    <span className="text-xs text-base-content/60">of {item.onHand}</span>
                   </>
                 ) : (
-                  <span className={`font-semibold ${item.lowStock ? 'text-error' : ''}`}>{item.onHand}</span>
+                  <span className={`font-semibold ${item.lowStock ? 'text-warning-ink' : ''}`}>{item.onHand}</span>
                 )}{' '}
-                <span className="font-sans text-xs text-base-content/40">{item.unit}</span>
+                <span className="text-xs text-base-content/60">{item.unit}</span>
               </td>
               <td className="num text-base-content/70">{item.reorderLevel}</td>
               <td className="space-x-1 text-right whitespace-nowrap">
                 {item.lowStock && (
-                  <Badge tone="red" icon={TriangleAlert}>
+                  <Badge tone="amber" icon={TriangleAlert}>
                     Low
                   </Badge>
                 )}
                 {item.archived && (
-                  <Badge tone="amber" icon={Archive}>
+                  <Badge tone="slate" icon={Archive}>
                     Archived
                   </Badge>
                 )}

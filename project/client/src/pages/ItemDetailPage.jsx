@@ -2,18 +2,8 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AnimatePresence } from 'motion/react'
-import { AnimatedNumber, Stagger, StaggerItem } from '../components/motion'
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowLeft,
-  ArrowRightLeft,
-  History,
-  MapPin,
-  Pencil,
-  TriangleAlert,
-  Warehouse,
-} from 'lucide-react'
+import { AnimatedNumber } from '../components/motion'
+import { Archive, ArchiveRestore, ArrowLeft, Pencil } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApi } from '../hooks/useApi'
@@ -21,7 +11,7 @@ import ItemFormModal from '../components/ItemFormModal'
 import ItemTimeline from '../components/ItemTimeline'
 import RecordMovementForm from '../components/RecordMovementForm'
 import MovementHistory from '../components/MovementHistory'
-import { Badge, Button, Card, ErrorBanner, Loading, PageHeader } from '../components/ui'
+import { Badge, BinLabel, Button, Card, ErrorBanner, Loading, PageHeader } from '../components/ui'
 
 export default function ItemDetailPage() {
   const { id } = useParams()
@@ -37,10 +27,7 @@ export default function ItemDetailPage() {
     const missing = error.status === 404 || error.status === 400
     return (
       <div className="space-y-4">
-        <Link to="/items" className="btn btn-ghost btn-sm -ml-2 gap-1 text-base-content/60">
-          <ArrowLeft className="size-4" />
-          Items
-        </Link>
+        <BackToItems />
         <ErrorBanner error={missing ? new Error('This item does not exist. The link may be wrong or out of date.') : error} />
       </div>
     )
@@ -64,24 +51,8 @@ export default function ItemDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/items" className="btn btn-ghost btn-sm -ml-2 gap-1 text-base-content/60">
-        <ArrowLeft className="size-4" />
-        Items
-      </Link>
-      <PageHeader
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            {item.name}
-            <span className="badge badge-ghost font-mono text-sm">{item.sku}</span>
-            {item.archived && (
-              <Badge tone="amber" icon={Archive}>
-                Archived
-              </Badge>
-            )}
-          </span>
-        }
-        subtitle={item.description || undefined}
-      >
+      <BackToItems />
+      <PageHeader title={item.name} subtitle={item.description || undefined}>
         {isManager && (
           <>
             {!item.archived && (
@@ -99,6 +70,29 @@ export default function ItemDetailPage() {
           </>
         )}
       </PageHeader>
+      <dl className="-mt-1 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div>
+          <dt className="text-base-content/60">SKU</dt>
+          <dd className="font-code text-base" translate="no">
+            {item.sku}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-base-content/60">Category</dt>
+          <dd className="text-base font-medium">{item.category.name}</dd>
+        </div>
+        <div>
+          <dt className="text-base-content/60">Unit</dt>
+          <dd className="text-base font-medium">{item.unit}</dd>
+        </div>
+        {item.archived && (
+          <div className="self-end">
+            <Badge tone="slate" icon={Archive}>
+              Archived
+            </Badge>
+          </div>
+        )}
+      </dl>
       <ErrorBanner error={actionError} />
 
       <StockSection item={item} />
@@ -141,58 +135,49 @@ function StockSection({ item }) {
 
   return (
     <>
-      <div className="stats stats-vertical w-full border border-base-300 bg-base-100 shadow-sm sm:stats-horizontal">
-        <div className="stat">
-          <div className="stat-figure text-primary">
-            <Warehouse className="size-7" />
+      <section aria-label="Stock" className="relative overflow-hidden rounded-box border border-base-300 bg-base-100">
+        {/* Safety yellow only when there is something to do about it. */}
+        {low && <span className="absolute inset-x-0 top-0 h-1 bg-warning" aria-hidden="true" />}
+        <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,15rem)_1fr]">
+          <div>
+            <p className="font-medium">On hand, all locations</p>
+            {/* Nothing until the stock arrives: a "0" first would be wrong, and
+                would then roll up to the real figure as if stock had moved. */}
+            {stock.data ? (
+              <>
+                <p className="mt-1 flex items-baseline gap-2">
+                  <AnimatedNumber value={total} className="num font-display text-7xl" />
+                  <span className="text-lg text-base-content/60">{item.unit}</span>
+                </p>
+                <p className={`mt-2 text-sm ${low ? 'font-medium text-warning-ink' : 'text-base-content/60'}`}>
+                  {low
+                    ? `At or below the reorder level of ${item.reorderLevel}. Time to reorder.`
+                    : `Reorder level ${item.reorderLevel}. Stock is above it.`}
+                </p>
+              </>
+            ) : (
+              !stock.error && <Loading label="Loading stock…" />
+            )}
           </div>
-          <div className="stat-title">Total on hand</div>
-          <div className={`stat-value num ${low ? 'text-error' : ''}`}>
-            <AnimatedNumber value={total} />
+          <div className="min-w-0">
+            <ErrorBanner error={stock.error} />
+            <ul className="divide-y divide-base-300 border-base-300 not-empty:border-y">
+              {byLocation.map((row) => (
+                <li key={row.location.id} className="flex items-center gap-3 py-2.5">
+                  <BinLabel code={row.location.code} />
+                  <span className="min-w-0 flex-1 truncate text-base-content/80">{row.location.name}</span>
+                  <AnimatedNumber
+                    value={row.quantity}
+                    className={`num font-display text-2xl ${row.quantity > 0 ? '' : 'text-base-content/35'}`}
+                  />
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="stat-desc">{item.unit}</div>
         </div>
-        <div className="stat">
-          <div className={`stat-figure ${low ? 'text-error' : 'text-base-content/30'}`}>
-            <TriangleAlert className="size-7" />
-          </div>
-          <div className="stat-title">Reorder level</div>
-          <div className="stat-value num">
-            <AnimatedNumber value={item.reorderLevel} />
-          </div>
-          <div className={`stat-desc ${low ? 'font-medium text-error' : ''}`}>
-            {low ? 'At or below: time to reorder' : 'Stock is above this'}
-          </div>
-        </div>
-        <div className="stat">
-          <div className="stat-title">Category</div>
-          <div className="stat-value text-2xl">{item.category.name}</div>
-          <div className="stat-desc">Unit: {item.unit}</div>
-        </div>
-      </div>
+      </section>
 
-      <Card title="Stock by location" icon={MapPin}>
-        <ErrorBanner error={stock.error} />
-        <Stagger key={byLocation.length} className="grid grid-cols-2 gap-3 sm:grid-cols-4" step={0.05}>
-          {byLocation.map((row) => (
-            <StaggerItem
-              key={row.location.id}
-              whileHover={{ y: -3 }}
-              className={`rounded-box border px-4 py-3 ${row.quantity > 0 ? 'border-primary/20 bg-primary/5' : 'border-base-300 bg-base-200/40'}`}
-            >
-              <div className="flex items-center gap-2 text-xs text-base-content/60">
-                <span className="font-mono font-semibold">{row.location.code}</span>
-                <span className="truncate">{row.location.name}</span>
-              </div>
-              <div className={`num mt-1 text-2xl font-semibold ${row.quantity > 0 ? '' : 'text-base-content/30'}`}>
-                <AnimatedNumber value={row.quantity} />
-              </div>
-            </StaggerItem>
-          ))}
-        </Stagger>
-      </Card>
-
-      <Card title="Record a movement" icon={ArrowRightLeft}>
+      <Card title="Record a movement">
         {item.archived ? (
           <p className="text-sm text-base-content/60">This item is archived. Restore it to record new movements.</p>
         ) : locations.data && stock.data ? (
@@ -203,13 +188,19 @@ function StockSection({ item }) {
       </Card>
 
       <section className="space-y-2">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <History className="size-5 text-primary" />
-          Movement history
-        </h2>
+        <h2 className="font-display text-xl">Movement history</h2>
         <ErrorBanner error={history.error} />
-        <MovementHistory movements={history.data?.movements || []} />
+        <MovementHistory movements={history.data?.movements || []} loading={!history.data && !history.error} />
       </section>
     </>
+  )
+}
+
+function BackToItems() {
+  return (
+    <Link to="/items" className="-ml-1 inline-flex items-center gap-1 text-sm font-medium text-base-content/70 hover:text-base-content">
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      All items
+    </Link>
   )
 }

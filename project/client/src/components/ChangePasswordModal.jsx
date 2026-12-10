@@ -4,7 +4,7 @@ import { KeyRound } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { passwordIsValid } from '../auth/passwordRules'
 import PasswordInput from './PasswordInput'
-import { Button, ErrorBanner, Field, Modal } from './ui'
+import { Button, ErrorBanner, Modal } from './ui'
 
 export default function ChangePasswordModal({ onClose }) {
   const { changePassword } = useAuth()
@@ -36,32 +36,19 @@ export default function ChangePasswordModal({ onClose }) {
     <Modal title="Change password" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3" noValidate>
         <ErrorBanner error={error} />
-        <Field label="Current password" error={fieldError('currentPassword')}>
-          <PasswordInput
-            autoComplete="current-password"
-            placeholder="Current password"
-            value={form.current}
-            onChange={set('current')}
-          />
-        </Field>
-        <Field label="New password" error={fieldError('newPassword')}>
-          <PasswordInput
-            showStrength
-            autoComplete="new-password"
-            placeholder="New password"
-            value={form.next}
-            onChange={set('next')}
-          />
-        </Field>
-        <Field label="Confirm new password" error={mismatch ? 'Passwords do not match' : undefined}>
-          <PasswordInput
-            autoComplete="new-password"
-            placeholder="Confirm new password"
-            value={form.confirm}
-            onChange={set('confirm')}
-          />
-        </Field>
-        <p className="text-xs text-base-content/60">Changing your password signs you out on every other device.</p>
+        <div>
+          <PasswordInput label="Current password" autoComplete="current-password" value={form.current} onChange={set('current')} />
+          {fieldError('currentPassword') && <p className="mt-1 text-sm text-error">{fieldError('currentPassword')}</p>}
+        </div>
+        <div>
+          <PasswordInput label="New password" showStrength autoComplete="new-password" value={form.next} onChange={set('next')} />
+          {fieldError('newPassword') && <p className="mt-1 text-sm text-error">{fieldError('newPassword')}</p>}
+        </div>
+        <div>
+          <PasswordInput label="Confirm new password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+          {mismatch && <p className="mt-1 text-sm text-error">The two passwords are different.</p>}
+        </div>
+        <p className="text-sm text-base-content/60">Changing your password signs you out on every other device.</p>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel

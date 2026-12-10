@@ -5,7 +5,7 @@ import { useApi } from '../hooks/useApi'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
 import { Check, HardHat, MapPin, Pencil, Plus, Save, Store, Warehouse } from 'lucide-react'
-import { Badge, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
+import { Badge, BinLabel, Button, ErrorBanner, Field, Input, Modal, PageHeader, Select, Table } from '../components/ui'
 
 const TYPES = ['warehouse', 'retail', 'site']
 const TYPE_ICONS = { warehouse: Warehouse, retail: Store, site: HardHat }
@@ -28,7 +28,7 @@ export default function LocationsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Locations" subtitle="Warehouses, shops and sites where stock is held">
+      <PageHeader title="Locations" subtitle="Warehouses, shops and sites where stock is held.">
         {isManager && (
           <Button icon={Plus} onClick={() => setEditing({})}>
             New location
@@ -42,14 +42,12 @@ export default function LocationsPage() {
           return (
             <tr key={loc.id} className="hover:bg-base-200/60">
               <td>
-                <span className="badge badge-ghost font-mono text-xs">{loc.code}</span>
+                <BinLabel code={loc.code} />
               </td>
               <td className="font-medium">{loc.name}</td>
               <td>
-                <span className="inline-flex items-center gap-2 capitalize">
-                  <span className="grid size-7 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <TypeIcon className="size-4" />
-                  </span>
+                <span className="inline-flex items-center gap-2 text-base-content/80 capitalize">
+                  <TypeIcon className="size-4 text-base-content/60" aria-hidden="true" />
                   {loc.type}
                 </span>
               </td>
@@ -60,28 +58,28 @@ export default function LocationsPage() {
                     <div className="avatar-group -space-x-2" title={loc.staff.map((s) => s.name).join(', ')}>
                       {loc.staff.slice(0, 4).map((s) => (
                         <div key={s.id ?? s.name} className="avatar avatar-placeholder">
-                          <div className="w-7 rounded-full bg-secondary text-secondary-content">
+                          <div className="w-7 rounded-full bg-base-300 text-base-content">
                             <span className="text-[10px] font-semibold">{initialsOf(s.name)}</span>
                           </div>
                         </div>
                       ))}
                       {loc.staff.length > 4 && (
                         <div className="avatar avatar-placeholder">
-                          <div className="w-7 rounded-full bg-neutral text-neutral-content">
+                          <div className="w-7 rounded-full bg-primary text-primary-content">
                             <span className="text-[10px]">+{loc.staff.length - 4}</span>
                           </div>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <span className="text-base-content/40">None</span>
+                    <span className="text-base-content/60">None</span>
                   )
                 ) : loc.assignedToMe ? (
                   <Badge tone="green" icon={Check}>
                     Assigned
                   </Badge>
                 ) : (
-                  <span className="text-base-content/40">View only</span>
+                  <span className="text-base-content/60">View only</span>
                 )}
               </td>
               {isManager && (
@@ -148,11 +146,11 @@ function LocationModal({ location, onClose, onSaved }) {
         <ErrorBanner error={error} />
         {!location && (
           <Field label="Code (fixed once created)" error={fieldError('code')}>
-            <Input required value={form.code} onChange={set('code')} placeholder="e.g. WH1" />
+            <Input required value={form.code} onChange={set('code')} placeholder="e.g. WH-N63…" autoComplete="off" spellCheck={false} />
           </Field>
         )}
         <Field label="Name" error={fieldError('name')}>
-          <Input required value={form.name} onChange={set('name')} />
+          <Input required value={form.name} onChange={set('name')} autoComplete="off" />
         </Field>
         <Field label="Type">
           <Select value={form.type} onChange={set('type')}>
@@ -162,7 +160,7 @@ function LocationModal({ location, onClose, onSaved }) {
           </Select>
         </Field>
         <Field label="Address" error={fieldError('address')}>
-          <Input value={form.address} onChange={set('address')} />
+          <Input value={form.address} onChange={set('address')} autoComplete="off" />
         </Field>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>

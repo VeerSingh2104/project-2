@@ -19,7 +19,7 @@ export default function ThemeToggle({ className = '' }) {
       aria-label={label}
       title={label}
     >
-      <Icon className="size-4.5" />
+      <Icon className="size-4.5" aria-hidden="true" />
     </button>
   )
 }

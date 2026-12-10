@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CircleCheck, Download, FileDown, FileSpreadsheet, FileUp, PackagePlus, Truck, Upload } from 'lucide-react'
+import { CircleCheck, Download, FileDown, TriangleAlert, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../auth/AuthContext'
 import { downloadFile, saveBlob, uploadCsv } from '../api/client'
@@ -15,7 +15,6 @@ const MAX_BYTES = 2 * 1024 * 1024
 const IMPORTS = {
   items: {
     title: 'Import items',
-    icon: PackagePlus,
     path: '/import/items',
     intro: 'Creates new items. Existing SKUs are reported, never changed; categories must already exist.',
     columns: [
@@ -26,21 +25,20 @@ const IMPORTS = {
       ['reorder_level', 'Required. A whole number, 0 or more'],
       ['category', 'Required. The name of an existing category'],
     ],
-    template: 'sku,name,description,unit,reorder_level,category\r\nHM-016,Claw hammer,"16 oz, fibreglass handle",each,5,Tools\r\n',
+    template: 'sku,name,description,unit,reorder_level,category\r\nHAM-750,Claw hammer 750 g,"Forged steel head, fibreglass handle",each,4,Hand Tools\r\n',
     noun: 'item',
   },
   receipts: {
     title: 'Import receipts',
-    icon: Truck,
     path: '/import/receipts',
     intro: 'Records one receipt per row, as if entered by hand: by you, now, into the ledger.',
     columns: [
       ['sku', 'Required. An existing, active item'],
-      ['location', 'Required. A location code, e.g. WH1'],
+      ['location', 'Required. A location code, e.g. WH-N63'],
       ['quantity', 'Required. A whole number above 0'],
       ['note', 'Optional, e.g. a delivery or PO number'],
     ],
-    template: 'sku,location,quantity,note\r\nHM-016,WH1,24,PO 4411\r\n',
+    template: 'sku,location,quantity,note\r\nHAM-500,WH-N63,24,PO 4411\r\n',
     noun: 'receipt',
   },
 }
@@ -56,9 +54,9 @@ function Report({ report, noun }) {
           {plural(report.imported, noun)} imported
         </Badge>
         {report.failed > 0 && <Badge tone="red">{report.failed} failed</Badge>}
-        <span className="text-base-content/60">of {plural(report.total, 'row')}</span>
+        <span className="num text-base-content/65">of {plural(report.total, 'row')}</span>
         {report.imported > 0 && (
-          <Link to="/items" className="link link-primary ml-auto text-sm">
+          <Link to="/items" className="link ml-auto text-sm">
             View items
           </Link>
         )}
@@ -71,8 +69,8 @@ function Report({ report, noun }) {
           <Table head={['Line', 'SKU', 'Why it failed']}>
             {failed.map((row) => (
               <tr key={row.line}>
-                <td className="tabular-nums">{row.line}</td>
-                <td className="font-mono text-xs">{row.sku || '—'}</td>
+                <td className="num">{row.line}</td>
+                <td className="font-code text-sm">{row.sku || '—'}</td>
                 <td>
                   <ul className="flex flex-col gap-0.5">
                     {row.errors.map((e, i) => (
@@ -135,7 +133,6 @@ function ImportCard({ kind }) {
   return (
     <Card
       title={spec.title}
-      icon={spec.icon}
       actions={
         <Button
           variant="ghost"
@@ -147,15 +144,15 @@ function ImportCard({ kind }) {
       }
     >
       <p className="text-sm text-base-content/70">{spec.intro}</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-y border-base-300 py-2 text-sm">
         {spec.columns.map(([name, desc]) => (
           <div key={name} className="contents">
-            <dt className="font-mono text-xs leading-5">{name}</dt>
+            <dt className="font-code">{name}</dt>
             <dd className="text-base-content/70">{desc}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-xs text-base-content/50">
+      <p className="text-xs text-base-content/65">
         First row is the header, in any order and any case. Up to 5,000 rows or 2 MB per file. Valid rows are imported even
         when others fail.
       </p>
@@ -195,12 +192,12 @@ function ExportCard() {
   }
 
   return (
-    <Card title="Export stock position" icon={FileSpreadsheet}>
+    <Card title="Export stock position">
       <p className="text-sm text-base-content/70">
         Every item&rsquo;s on-hand quantity by location, as of now: one row per item and location holding stock. An item
         with none anywhere is listed once with 0; archived items appear only while they still hold stock.
       </p>
-      <p className="font-mono text-xs text-base-content/60">sku, name, category, unit, location_code, location_name, on_hand, archived</p>
+      <p className="font-code text-sm text-base-content/70">sku, name, category, unit, location_code, location_name, on_hand, archived</p>
       <div>
         <Button icon={Download} onClick={run} loading={busy}>
           Download CSV
@@ -219,12 +216,12 @@ export default function ImportExportPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Import & export"
+        title="Import and export"
         subtitle={isManager ? 'Bring items and deliveries in from a spreadsheet, or take the stock position out.' : 'Record deliveries from a spreadsheet, or take the stock position out.'}
       />
       {noLocations && (
         <div role="alert" className="alert alert-warning alert-soft text-sm">
-          <FileUp className="size-5" />
+          <TriangleAlert className="size-5" aria-hidden="true" />
           You aren&rsquo;t assigned to a location yet, so every receipt row would be refused. Ask a manager to assign you.
         </div>
       )}

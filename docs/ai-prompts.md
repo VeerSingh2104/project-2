@@ -166,3 +166,33 @@ The Render and Vercel config files and a health check for the uptime pinger. Ste
 - **I chose one Supabase project instead of two**, with one schema each for live, dev and tests. I also kept the auto-assigned Sydney region, even though Render's nearest region is Singapore, accepting ~90 ms per query rather than recreating the project. The trade-off is written down in `architecture.md`.
 - **Running two seeds at once** through the slow link hit Supabase's 8-second statement timeout. The same query took 0.2 ms on its own. Reran them one at a time.
 - **A production-only bug:** the export downloaded as `stock-position.csv` instead of `stock-position-<date>.csv`. Across origins, the browser hides the header carrying the filename unless the API explicitly exposes it; locally, Vite's proxy had hidden the problem. Fixed, with a test (`aefbee9`).
+
+## 9. Redesigning the UI
+
+### Prompt
+> Now here's the thing the ui look stoo vibe coded, Use skills.sh to enhance the ui
+
+I then picked the "Warehouse floor" direction, applied to everything: app, landing, sign-in and sign-up, light and dark.
+
+### What I got
+Two skills from skills.sh: Anthropic's `frontend-design` for the direction and Vercel's `web-design-guidelines` for an audit. Three directions to choose from, then a full restyle:
+- concrete greys with graphite;
+- safety yellow kept for one meaning only, low stock;
+- one condensed typeface (Archivo) for the headings and big numbers;
+- location codes drawn as bin labels;
+- stock in and out in the chart's blue and orange.
+
+I reviewed screenshots of every page in light, dark and at phone width, then ran the guidelines audit.
+
+### What was wrong, and what I corrected
+- **The old UI's tells:** gradients, glows, floating blobs, bouncing entrances, a shaking bell and monospace labels. All removed. Motion now only answers something the person did.
+- **A real bug the screenshots showed:** the item page first drew `0` and "No movements recorded yet", then counted up to the real number. On the slow database that lasted seconds and looked like stock moving. It now shows a loading state until the data is in.
+- **The "Low" tag in soft yellow was unreadable on white.** It is now a solid yellow tag with dark text.
+- **The CSV templates used location `WH1`, which doesn't exist in the demo data**, so importing the template as-is failed. They now use `WH-N63` and a real category.
+- **Audit fixes:**
+  - a focus ring for the chart's weeks;
+  - a real link for "Import and export";
+  - `autocomplete` and `spellcheck` on fields;
+  - placeholders that end in "…";
+  - a `theme-color` and a proper favicon in place of Vite's.
+- **Not taken:** the guideline to put headings and buttons in Title Case. The app uses sentence case throughout, on purpose.
