@@ -20,29 +20,7 @@ Postgres, in schema `inventory`. The source of truth is the hand-written SQL in 
 
 **categories**: `id`, `name` (unique case-insensitively via an index on `lower(name)`, ≤ 60), `updated_by → users`, `created_at`, `updated_at`.
 
-**locations**: `id`, `code` (unique; CHECK `^[A-Z0-9-]{1,12}# Schema
-
-Postgres, in schema `inventory`. The source of truth is the hand-written SQL in `project/server/src/db/migrations/` (`0001_init.sql` is the schema; `0002` and `0003` add change notifications). `src/db/schema.js` mirrors it for Drizzle. All ids are `uuid` (`gen_random_uuid()`), and all times are `timestamptz`.
-
-## Tables
-
-**users**
-
-| Column | Type | Notes |
-|---|---|---|
-| id | uuid PK | |
-| email | text | unique; CHECK stored lower-case and trimmed |
-| name | text | CHECK non-blank, ≤ 100 |
-| password_hash | text | bcrypt |
-| role | enum `manager` \| `staff` | |
-| active | boolean | default true |
-| password_changed_at | timestamptz | tokens issued before it are refused |
-| updated_by | uuid → users | who last changed this user (realtime notifications name them) |
-| created_at, updated_at | timestamptz | |
-
-**categories**: `id`, `name` (unique case-insensitively via an index on `lower(name)`, ≤ 60), `updated_by → users`, `created_at`, `updated_at`.
-
-**locations**: `id`, ; the API's update ignores it, so it's fixed once created), `name` (unique case-insensitively), `type` (enum `warehouse` \| `retail` \| `site`), `address` (≤ 200), `updated_by → users`, timestamps.
+**locations**: `id`, `code` (unique; CHECK `^[A-Z0-9-]{1,12}$`; the API's update ignores it, so it's fixed once created), `name` (unique case-insensitively), `type` (enum `warehouse` \| `retail` \| `site`), `address` (≤ 200), `updated_by → users`, timestamps.
 
 **user_locations** (staff assignment): `user_id → users`, `location_id → locations`, primary key `(user_id, location_id)`, plus an index on `location_id` for "who works at X".
 

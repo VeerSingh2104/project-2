@@ -217,3 +217,62 @@ The same warehouse identity, with more depth and one consistent set of motion:
 - **Screenshots of long pages missed scroll-triggered reveals**, so the review script now scrolls through each page before capturing it.
 - **Counting up hides wrong numbers:** figures only count once their real data is in, so the item-page "0 then count up" bug from the previous round stays fixed.
 - **Reduced motion:** every animation respects the setting.
+
+## 11. Checking the live site, security and a stress test
+
+### Prompts
+> Fix this css.
+
+(with a screenshot of the Staff page in dark mode)
+
+> Run all the required tests and everything to check whether the deployed web site is okay and also check all pages and all functions, Run a stress test of the website and list all the security features in the doc
+
+Asked how to treat the live data, I chose to test against it and then reset the demo data; for the security list, a new `docs/security.md`.
+
+> Can you re run the tests?
+
+> Do a health checkup for website
+
+### What I got
+- **The CSS fix:** the "Staff" role badge was almost invisible on the dark panel, and the avatar icons sat off-centre. Badges now have a visible border and text, and avatars show the person's initials, centred.
+- **The check, run against the deployed site:**
+  - the 128 API tests;
+  - every page and function clicked through in a real browser, as the manager and as staff;
+  - 22 requests the brief says the server must refuse, sent straight to the API;
+  - 23 security probes;
+  - a stress test up to 50 concurrent users;
+  - 30 simultaneous issues fired at an item with 10 in stock.
+  Everything passed. The results are in `docs/security.md`, under Verification.
+- **Website security headers:** the Vercel site sent only HSTS. It now sends a Content-Security-Policy and the usual browser headers. To keep scripts limited to the site's own files, the inline theme script moved into its own file. I had the CSP tested in a browser against the real API before it was committed.
+
+### What was wrong, and what I corrected
+- **Test scripts that were out of date, not site bugs.** Two browser checks failed because they looked for elements the redesign had removed. They were fixed to match the new pages. One run failed only because my internet dropped.
+- **11 dashboard tests were cancelled**, not failed: a database timeout on the slow link. They passed on a rerun.
+- **Two security probes looked like failures** (403 instead of the app's answer). The agent traced them to Render's own firewall (Cloudflare) blocking obvious SQL-injection text before it reaches the app. The probes now check both layers: the firewall blocks the textbook strings, and the app treats quotes and wildcards as plain text.
+- **Not tried live:** the failed-sign-in limit. Tripping it would have locked my own IP out of the site for 15 minutes, and the API tests already cover it.
+- **Clean-up:** the demo data was reset afterwards, and three throwaway test accounts the checks had created were deleted.
+
+## 12. Scope and submission check
+
+### Prompts
+> For the manager dashboard, add a feature that allows managers to assign other managers, but first can you confirm this with features the project description is asking us to do? or is it an additional feature I am asking you to make.
+
+> No no dont change the rules, just see that no listed rules are being violated
+
+> explain me in simple terms
+
+> add notes, go ahead
+
+> Please check if all of this is completed
+
+(with a screenshot of the brief's list of files to complete)
+
+### What I got
+- **The scope answer:** promoting staff to manager is not in the brief. Goal 1 only asks for the two roles, and managers can already create manager accounts. I decided not to build it.
+- **A rule-by-rule check of all ten goals**, against the tests and the live API. No rule was violated.
+- **The submission check:** every required file and section exists, the repository is public with an incremental history, and no `.env` was ever committed.
+
+### What was wrong, and what I corrected
+- **The agent said the staff-transfer rule wasn't documented. It was,** in one line under "Smaller calls worth knowing" in `decisions.md`; its search had stopped too early. I had the line expanded instead, quoting the brief's wording and explaining the choice.
+- **`schema.md` was corrupted** in the commit that wrote the docs. A text replacement with a `$` in it pasted the top of the file into the middle of the `locations` line, so the users and categories tables appeared twice. The submission check found it, and it was repaired.
+- **The plan and this file had stopped at the redesign.** Both now cover the last two sessions.

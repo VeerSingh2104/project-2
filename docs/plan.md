@@ -25,7 +25,8 @@ The rule I kept throughout: **finish one module, verify it, commit it, then stop
 | 1 | 7 Dec | Read the brief, made the module plan and a progress tracker. Modules 1 and 2 (server and UI scaffolds, auth, catalogue, assignments). |
 | 2 | 8 Dec | Modules 3–6: ledger, item list, timeline, alerts. Extras in between: restyle with DaisyUI and Motion, a demo seed (a building-supplies business in Noida), landing page, sign-up, password change, realtime notifications. Then the decision to leave MongoDB, and step 1 of the Postgres move. |
 | 3 | 9 Dec | Postgres steps 2–3 (ledger, alerts and realtime on Postgres; MongoDB removed). Module 7 (dashboard) and module 8 (CSV). A full click-through of every page as both roles, which found 7 UI bugs, fixed along with adding dark mode. |
-| 4 | 10 Dec | Module 9: deployment (Supabase, Render, Vercel, uptime pinger), the one production-only bug it surfaced, and these docs. |
+| 4 | 10 Dec | Module 9: deployment (Supabase, Render, Vercel, uptime pinger), the one production-only bug it surfaced, and these docs. Then a full UI redesign (the "warehouse floor" look), followed by a second pass adding depth and motion. |
+| 5 | 11 Dec | A full check of the deployed site: API suite, every page as both roles, the brief's rules probed through the API, security probes and a stress test. Added security headers to the website, fixed a dark-mode contrast bug on the Staff page, wrote `docs/security.md`, and checked the submission against the brief. |
 
 ## Why this order
 
@@ -41,7 +42,7 @@ The rule I kept throughout: **finish one module, verify it, commit it, then stop
 The brief budgets about 12 hours. My plan assumed roughly an hour per module, with extra time for the ledger and the deployment.
 
 <!-- TODO (you): fill in your real numbers. A per-session breakdown is the most convincing. -->
-**Actual: _N_ hours** over four sessions.
+**Actual: _N_ hours** over five sessions.
 
 Where the estimate was wrong:
 
