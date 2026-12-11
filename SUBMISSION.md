@@ -9,10 +9,11 @@
 
 - **First load.** The API runs on Render's free tier, which sleeps after 15 minutes idle. An uptime monitor pings it every 5 minutes, so it should already be awake. If it isn't, the first request can take up to a minute, and after that it's normal.
 - **Speed.** The database (Supabase, Sydney) and the API (Render, Singapore) are in different regions, so each action takes a fraction of a second longer than it would in one region. It's a known trade-off, explained in `docs/architecture.md`.
-- **The demo history is all from one day.** The seed records every movement through the same code the app uses, and the ledger is append-only, so nothing could be back-dated. As a result all demo activity sits on 10 Dec 2026: the dashboard's 8-week chart shows one busy week, and "movements today" stays at 0 until someone records something.
+- **The demo history is all from one day.** The seed records every movement through the same code the app uses, and the ledger is append-only, so nothing could be back-dated. As a result all demo activity sits on the day the data was last reset (11 Dec 2026): the dashboard's 8-week chart shows one busy week, and from the next day "movements today" stays at 0 until someone records something.
 - **Try the role difference.** Sign in as the manager and as a staff member side by side, in a private window. Staff see only the actions they're allowed, and the server refuses the rest even if called directly. Changes appear in the other window live, with a notification.
 - **Feel free to record movements, import and archive.** The ledger and history can't be edited or deleted, by design, so whatever you do stays on the item's record.
 - New sign-ups become staff with no locations, so they can look around but can't record movements until a manager assigns them.
+- **Security and testing.** `docs/security.md` lists every security control, where it lives and how it was checked. It also gives the results of a full check of the live site: the API test suite, every page in a browser, the brief's rules through the API alone, and a stress test.
 
 ## Demo credentials
 
