@@ -24,6 +24,8 @@
 | Warehouse staff | priya@demo.com | Staff123! | SHOP-S18 |
 | Warehouse staff | arjun@demo.com | Staff123! | SITE-150, WH-GN |
 
+The sign-in page also has **Demo manager** and **Demo staff** buttons that sign in as the first two accounts in one click.
+
 ## Stack
 
 | Layer | What you used | Why |

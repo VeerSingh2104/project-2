@@ -25,11 +25,8 @@ import ThemeToggle from '../components/ThemeToggle'
 import { AnimatedNumber, Reveal, Stagger, StaggerItem } from '../components/motion'
 import { ease } from '../components/motionPresets'
 import { BinLabel } from '../components/ui'
+import { DEMO_ACCOUNTS } from '../demoAccounts'
 
-const DEMO_ACCOUNTS = [
-  { role: 'Manager', email: 'manager@demo.com', password: 'Manager123!' },
-  { role: 'Staff', email: 'staff@demo.com', password: 'Staff123!' },
-]
 
 // The four things that can happen to stock, each with a worked example from
 // the demo data. Same colours as inside the app: blue in, orange out.

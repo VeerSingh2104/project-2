@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { ShieldCheck, UserRound } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import AuthShell from '../components/AuthShell'
 import PasswordInput from '../components/PasswordInput'
 import { Button, ErrorBanner, Field, Input } from '../components/ui'
+import { DEMO_ACCOUNTS } from '../demoAccounts'
+
+const demoIcons = { Manager: ShieldCheck, Staff: UserRound }
 
 export default function LoginPage() {
   const { user, login } = useAuth()
@@ -12,24 +16,28 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
-  const [submitting, setSubmitting] = useState(false)
+  // 'form' or a demo role, so only the button that was pressed shows a spinner.
+  const [submitting, setSubmitting] = useState(null)
 
   // Back to the page that sent us here, or the dashboard.
   const redirectTo = location.state?.from?.pathname || '/dashboard'
   if (user) return <Navigate to={redirectTo} replace />
 
-  async function handleSubmit(e) {
-    e.preventDefault()
+  async function signIn(source, credentials) {
     setError(null)
-    setSubmitting(true)
+    setSubmitting(source)
     try {
-      await login(email, password)
+      await login(credentials.email, credentials.password)
       navigate(redirectTo, { replace: true })
     } catch (err) {
       setError(err)
-    } finally {
-      setSubmitting(false)
+      setSubmitting(null)
     }
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault()
+    signIn('form', { email, password })
   }
 
   return (
@@ -66,10 +74,29 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" size="md" loading={submitting} className="mt-2 w-full">
-          {submitting ? 'Signing in…' : 'Sign in'}
+        <Button type="submit" size="md" loading={submitting === 'form'} disabled={!!submitting} className="mt-2 w-full">
+          {submitting === 'form' ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
+
+      <div className="mt-6">
+        <p className="mb-2 text-sm text-base-content/70">Or look around with a demo account:</p>
+        <div className="grid grid-cols-2 gap-3">
+          {DEMO_ACCOUNTS.map((a) => (
+            <Button
+              key={a.role}
+              variant="secondary"
+              size="md"
+              icon={demoIcons[a.role]}
+              loading={submitting === a.role}
+              disabled={!!submitting}
+              onClick={() => signIn(a.role, a)}
+            >
+              Demo {a.role.toLowerCase()}
+            </Button>
+          ))}
+        </div>
+      </div>
     </AuthShell>
   )
 }
