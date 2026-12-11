@@ -70,7 +70,7 @@ The decisions that actually shaped the codebase, roughly in the order they were 
 ## Smaller calls worth knowing
 
 - **SKU can't be changed** after creation (database trigger): imports and shelf labels refer to it.
-- **Staff transfer out of a location they're assigned to**, into any location: the sender records the move. Requiring assignment at both ends would block warehouse-to-shop transfers.
+- **Staff transfer out of a location they're assigned to**, into any location. The brief says staff record transfers "only at the locations they are assigned to", but a transfer touches two locations, so I had to pick which one counts. I chose the source, because the person sending the goods is the one who records the move. A staff member can't pull stock out of a location they don't work at (403), but they can send stock to one. Requiring assignment at both ends would block ordinary warehouse-to-shop transfers, since warehouse staff are rarely assigned to the shops they supply. The check is `canActAt(user, location)` in `stockService.js`, and `ledger.test.js` tests it.
 - **Whole-number quantities only:** no floating-point drift in ledger sums. Items measured in kg or litres count in whole units.
 - **Public sign-up creates staff with no locations:** nobody can make themselves a manager, and a manager decides where they can act.
 - **Dashboard sums are grouped by unit** ("70 pack · 62 kg"), and "today" and "this week" use the business time zone (`APP_TIMEZONE`, default Asia/Kolkata), not the server clock, because Render runs in UTC.
