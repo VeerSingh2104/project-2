@@ -54,7 +54,7 @@ Beyond the brief: live updates and notifications across users (Socket.IO from Po
 
 ## How much time did you actually spend?
 
-<!-- TODO (you): your real total, e.g. "About N hours over four sessions (7–10 Dec)". See docs/plan.md for the sessions. -->
+About 18 hours, over five sessions from 7 to 11 December. That's more than the 12-hour budget, and I believe it. Most of the extra went on two things, switching from MongoDB to Postgres halfway through (roughly one whole session), and the extras I chose to build, like live updates, dark mode and the UI redesign. The breakdown per session is in `docs/plan.md`.
 
 ## What would you do next, with another 12 hours?
 
@@ -67,9 +67,7 @@ Beyond the brief: live updates and notifications across users (Socket.IO from Po
 
 ## What are you least happy with in this codebase, and why?
 
-<!-- TODO (you): this should be in your own words. Drafted from what came up during the build; keep, cut or rewrite. -->
-
-- **The UI had no automated tests.** The API has 128 tests against a real database, but the only UI checking was scripted click-throughs run by hand, and they found real bugs that lint and the build had missed: a page that crashed on opening a dialog, and a Save button that silently did nothing. The suite should have existed from module 1.
-- **Every read re-sums the ledger.** It's correct and fine at demo scale, and the brief asks for it, but it's the clear bottleneck and the fix (decision 3, `schema.md`) wasn't built.
-- **Deployment came last.** Several things only the real hosts revealed (connection-string type, cross-origin headers, regions) would have been cheap to find on day one.
-- **The early git history shows the MongoDB version and then a rewrite.** The switch was the right call, but choosing Postgres from the start would have saved a session.
+- **There are no automated tests for the UI.** The API has 128 tests that run against a real database and I trust those. The screens, though I only checked with click-through scripts that I ran by hand and those scripts are not in the repo. They caught real bugs that lint and the build missed, the Locations page crashed when you opened its dialog and the item form's Save button did nothing if you clicked it before the categories had loaded. That told me the UI needed a proper test suite from the first module. I never built one.
+- **Every stock number is worked out from scratch on each request.** On-hand is always the sum of the ledger, which is what the brief asks for, and it's correct. But the item list, the dashboard and the alerts all re-add the whole ledger each time. That's fine with the demo data and would be the first thing to fall over with real volume. I know the fix (a balance table kept up to date in the same transaction, explained in `docs/schema.md`), but I didn't get to it.
+- **I deployed at the very end.** The problems that only show up on real hosting cost me time on the last day, when they would have been cheap to find on day one: which Supabase connection string Render can actually use, a header the browser hid across domains, and having the API and the database in different regions. Next time I'd deploy an empty skeleton first.
+- **The history shows a rewrite.** I started on MongoDB, then moved to Postgres after the sixth module, because the database itself could then enforce the rules I cared about most (append-only history, no negative stock). I still think the switch was right. But if I had thought it through properly at the start, I would have saved a whole session.

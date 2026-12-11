@@ -41,8 +41,17 @@ The rule I kept throughout: **finish one module, verify it, commit it, then stop
 
 The brief budgets about 12 hours. My plan assumed roughly an hour per module, with extra time for the ledger and the deployment.
 
-<!-- TODO (you): fill in your real numbers. A per-session breakdown is the most convincing. -->
-**Actual: _N_ hours** over five sessions.
+**Actual: about 18 hours** over five sessions, worked out from my commit times:
+
+| Session | Date | Hours | Mostly on |
+|---|---|---|---|
+| 1 | 7 Dec | ~2 | Reading the brief, planning, modules 1 and 2 |
+| 2 | 8 Dec | ~4.5 | Modules 3 to 6, the extras, starting the Postgres move |
+| 3 | 9 Dec | ~5.5 | Finishing the Postgres move, modules 7 and 8, the full click-through and dark mode |
+| 4 | 10 Dec | ~4 | Deployment, docs, the UI redesign |
+| 5 | 11 Dec | ~2 | Checking the live site, security headers, the security doc, the final submission check |
+
+So I went about 6 hours over the budget, mostly on the database switch and the extras.
 
 Where the estimate was wrong:
 
